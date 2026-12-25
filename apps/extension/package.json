@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node --experimental-strip-types --no-warnings build.mjs",
+    "pretypecheck": "SPARK_OUT=dist-check npm run build",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
