@@ -4,7 +4,8 @@
 // add a captions file (.vtt/.srt) for the narration. Other files go straight to private storage, are converted
 // on the server for the AI, then deleted.
 import { upload } from "@vercel/blob/client";
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { keepingNotes, savedNotes } from "../../../lib/draft-notes";
 import { createFromNotes } from "./actions";
 
 type Item = { id: string; name: string; kind: "text" | "upload" | "video"; status: string; file: File };
@@ -50,16 +51,22 @@ async function videoFrames(file: File, onProgress: (s: string) => void): Promise
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function NewFromNotes({ systems, orgId }: { systems: string[]; orgId: string }) {
-  const [state, action, pending] = useActionState(createFromNotes, null);
+export function NewFromNotes({ systems, orgId, userId }: { systems: string[]; orgId: string; userId: string }) {
+  const owner = `${orgId}.${userId}`;
+  const [state, action, pending] = useActionState(keepingNotes(owner, createFromNotes), null);
   const [items, setItems] = useState<Item[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const uploadedRef = useRef<HTMLInputElement>(null);
-  const textsRef = useRef<HTMLInputElement>(null);
-  const prepared = useRef(false); // set once files are uploaded, so the re-submit goes straight to the server
+  useEffect(() => {
+    const saved = savedNotes(owner);
+    if (!saved) return;
+    for (const k of ["title", "notes"] as const) {
+      const el = formRef.current?.elements.namedItem(k) as HTMLInputElement | HTMLTextAreaElement | null;
+      if (el && !el.value) el.value = saved[k];
+    }
+  }, [owner]);
 
   const add = (files: FileList | File[]) => {
     const next: Item[] = [];
@@ -73,11 +80,11 @@ export function NewFromNotes({ systems, orgId }: { systems: string[]; orgId: str
   };
   const setStatus = (id: string, status: string) => setItems((cur) => cur.map((x) => (x.id === id ? { ...x, status } : x)));
 
-  /** Upload/convert everything, then submit the draft request with references and text. */
+  /** Upload/convert everything, then send the draft request with references and text. Sent from here, not by the form:
+   *  React empties a form after its action runs, so a failed draft would wipe the notes. The files stay listed too. */
   const prepareAndSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    if (prepared.current) { prepared.current = false; return; } // files done: submit to the server action
-    if (!items.length) return; // nothing to prepare: let the form submit as-is
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
     setBusy(true); setErr(null);
     try {
       const uploaded: Uploaded[] = [];
@@ -98,12 +105,10 @@ export function NewFromNotes({ systems, orgId }: { systems: string[]; orgId: str
           setStatus(it.id, `uploaded ${i + 1}/${frames.length} frames`);
         }
       }
-      uploadedRef.current!.value = JSON.stringify(uploaded);
-      textsRef.current!.value = JSON.stringify(texts);
+      form.set("uploaded", JSON.stringify(uploaded));
+      form.set("texts", JSON.stringify(texts));
       setBusy(false);
-      prepared.current = true;
-      formRef.current!.requestSubmit(); // goes to the server action, now without the files
-      setItems([]);
+      startTransition(() => action(form));
     } catch (x) {
       setBusy(false);
       setErr(x instanceof Error ? x.message : "An upload failed. Try again.");
@@ -116,8 +121,6 @@ export function NewFromNotes({ systems, orgId }: { systems: string[]; orgId: str
       <h2 style={{ marginTop: 0 }}>Draft a coach with AI</h2>
       <p className="muted">Add whatever you have: notes, a job aid, slides, a PDF, screenshots or a screen recording. The AI drafts the steps, why each one matters and how the coach knows it's done, in your brand voice. You review and edit before anything goes live.</p>
       {(err || state?.error) && <p className="error" role="alert">{err ?? state?.error}</p>}
-      <input ref={uploadedRef} type="hidden" name="uploaded" defaultValue="[]" />
-      <input ref={textsRef} type="hidden" name="texts" defaultValue="[]" />
       <div className="grid2">
         <div><label htmlFor="title">Process name (optional)</label><input id="title" name="title" placeholder="e.g. Approve a supplier invoice" /></div>
         <div>

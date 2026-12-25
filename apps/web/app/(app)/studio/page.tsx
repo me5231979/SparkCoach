@@ -27,7 +27,7 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
           )) : <tr><td colSpan={4} className="muted">No coaches yet. Draft one from your notes below.</td></tr>}
         </tbody>
       </table>
-      <NewFromNotes systems={c.org.approvedDomains} orgId={c.org.id} />
+      <NewFromNotes systems={c.org.approvedDomains} orgId={c.org.id} userId={c.user.id} />
       <form action={createBlank} className="card row">
         <label htmlFor="blank" style={{ margin: 0 }}>Or start blank</label>
         <input id="blank" name="title" placeholder="Process name" style={{ flex: 1 }} />

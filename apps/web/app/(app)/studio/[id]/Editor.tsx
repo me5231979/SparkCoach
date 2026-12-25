@@ -2,6 +2,7 @@
 // The coach editor: every field of a Spark process without touching JSON (an Advanced view is there if needed).
 import type { Callout, Check, Process, ScreenStep, Step, Target } from "@spark/core";
 import { useState, useTransition } from "react";
+import { renameSteps, titleIds } from "../../../../lib/step-ids";
 import { publishAction, saveAction } from "../actions";
 
 const ROLES = ["button", "link", "textbox", "combobox", "checkbox", "radio", "tab", "menuitem", "option", "dialog"];
@@ -14,7 +15,6 @@ const CHECKS: { v: string; label: string }[] = [
   { v: "fieldValue", label: "A field is filled / set" },
   { v: "clicked", label: "The target is clicked" },
 ];
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 
 function TargetFields({ t, onChange, idp }: { t: Target; onChange: (t: Target) => void; idp: string }) {
   const set = (k: keyof Target, v: string) => {
@@ -124,6 +124,7 @@ export function Editor({ id, initial, initialErrors, systems, status, version }:
   const [raw, setRaw] = useState("");
   const [pending, start] = useTransition();
   const [dirty, setDirty] = useState(false);
+  const [published, setPublished] = useState(version > 0);
 
   const change = (n: Process) => { setP(n); setDirty(true); setNote(null); };
   const updateStep = (i: number, s: Step) => change({ ...p, steps: p.steps.map((x, j) => (j === i ? s : x)) });
@@ -133,31 +134,20 @@ export function Editor({ id, initial, initialErrors, systems, status, version }:
     change({ ...p, steps: [...p.steps, { id: sid, type: "screen", title: "New step", instruction: "Click …", target: { role: "button", name: "" } }] });
   };
   // Step ids follow titles until the coach is first published (learner records refer to ids afterwards).
-  // Only placeholder ids (step-3, first-step) are renamed, and every reference to them follows.
-  const normalised = (): Process => {
-    if (version > 0) return p;
-    const taken = new Set(p.steps.map((s) => s.id));
-    const rename = new Map<string, string>();
-    for (const s of p.steps) {
-      if (!/^(step-\d+x*|first-step)$/.test(s.id) || !slug(s.title)) continue;
-      let id = slug(s.title), n = 2;
-      while (taken.has(id)) id = `${slug(s.title)}-${n++}`;
-      taken.delete(s.id); taken.add(id); rename.set(s.id, id);
-    }
-    if (!rename.size) return p;
-    const r = (id?: string) => (id && rename.get(id)) || id;
-    return {
-      ...p,
-      steps: p.steps.map((s) => ({ ...s, id: r(s.id)! })),
-      ...(p.callouts ? { callouts: p.callouts.map((c) => ({ ...c, when: { ...c.when, ...(c.when.step ? { step: r(c.when.step)! } : {}), ...(c.when.afterStep ? { afterStep: r(c.when.afterStep)! } : {}) } })) } : {}),
-      ...(p.reminders ? { reminders: p.reminders.map((m) => ({ ...m, afterStep: r(m.afterStep)! })) } : {}),
-    };
-  };
+  const names = () => (published ? new Map<string, string>() : titleIds(p));
   const callouts = p.callouts ?? [];
   const setCallouts = (c: Callout[]) => change({ ...p, callouts: c.length ? c : undefined } as Process);
 
-  const save = () => start(async () => { const r = await saveAction(id, normalised()); setErrors(r.errors); setDirty(false); setNote(r.errors.length ? null : "Saved."); });
-  const pub = () => start(async () => { const r = await publishAction(id, normalised()); setErrors(r.errors); if (r.version) { setDirty(false); setNote(`Published v${r.version}. Learners get it on their next run.`); } });
+  const save = () => start(async () => { const r = await saveAction(id, renameSteps(p, names())); setErrors(r.errors); setDirty(false); setNote(r.errors.length ? null : "Saved."); });
+  const pub = () => start(async () => {
+    const n = names();
+    const r = await publishAction(id, renameSteps(p, n));
+    setErrors(r.errors);
+    if (!r.version) return;
+    // Keep the ids that went live. Publishing the placeholders next time would start every learner again.
+    setP((cur) => renameSteps(cur, n)); setPublished(true);
+    setDirty(false); setNote(`Published v${r.version}. Learners get it on their next run.`);
+  });
 
   return (
     <div>
@@ -167,8 +157,8 @@ export function Editor({ id, initial, initialErrors, systems, status, version }:
       </div>
       <div className="row" style={{ position: "sticky", top: 0, background: "var(--surface)", padding: "10px 0", zIndex: 1 }}>
         <button onClick={save} disabled={pending}>{pending ? "Working…" : dirty ? "Save draft" : "Saved"}</button>
-        <button className="primary" onClick={pub} disabled={pending}>Publish</button>
-        <button onClick={() => { setAdvanced(!advanced); setRaw(JSON.stringify(p, null, 2)); }}>{advanced ? "Back to editor" : "Advanced (JSON)"}</button>
+        <button className="primary" onClick={pub} disabled={pending || advanced} title={advanced ? "Apply your changes or go back to the editor first." : undefined}>Publish</button>
+        <button disabled={pending} onClick={() => { setAdvanced(!advanced); setRaw(JSON.stringify(p, null, 2)); }}>{advanced ? "Back to editor" : "Advanced (JSON)"}</button>
       </div>
       {note && <p className="ok" role="status">{note}</p>}
       {errors.length > 0 && <div className="error" role="alert"><strong>Fix these before publishing:</strong><ul>{errors.map((e) => <li key={e}>{e}</li>)}</ul></div>}

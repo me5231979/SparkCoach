@@ -125,6 +125,16 @@ d("database", () => {
     expect((await I.mostMissed(acme.id)).find((m) => m.step_id === "submit")).toMatchObject({ misses: 0, skips: 2, total: 2 });
   });
 
+  it("someone part way through when a new version goes live keeps their run and their progress", async () => {
+    const coach = (await P.listProcesses(acme.id))[0]!;
+    const before = (await R.levelsFor(acme.id, acmeAdmin.id))["demo-change-owner"]!["open-record"]!;
+    expect(await P.publish(acme.id, acmeAdmin.id, coach.id, ["localhost:4310"])).toEqual({ ok: true, version: 2 });
+    const now = new Date(Date.now() + 5000).toISOString();
+    const r = await R.recordRun(acme.id, acmeAdmin.id, { runId: crypto.randomUUID(), processId: "demo-change-owner", version: 1, startedAt: now, finishedAt: now, status: "completed", steps: [{ id: "open-record", type: "screen", level: before.level, outcome: "right", seconds: 3, hints: 0 }] });
+    if (!("ok" in r)) throw new Error(r.error);
+    expect(r.levels["demo-change-owner"]!["open-record"]).toEqual({ level: before.level, streak: before.streak + 1 });
+  });
+
   it("brand kit: validated colors, .md docs", async () => {
     expect(await O.setBranding(acme.id, acmeAdmin.id, { displayName: "Acme Coach", accent: "#0b6e4f" })).toMatchObject({ ok: true });
     expect(await O.setBranding(acme.id, acmeAdmin.id, { accent: "#ffff00" })).toMatchObject({ error: expect.stringMatching(/hard to read|stand out/) });
