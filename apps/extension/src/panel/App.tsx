@@ -6,6 +6,7 @@ import { fromCache, patternFor, PLATFORM, themeFrom, type ContentCache } from ".
 import { send } from "../lib/messages.ts";
 import { runIndependence, type Run } from "../lib/run.ts";
 import { K, type Session, type Status } from "../lib/store.ts";
+import { themeVars } from "./theme.ts";
 
 function useStored<T>(key: string, fallback: T): T {
   const [v, setV] = useState<T>(fallback);
@@ -31,7 +32,7 @@ export function App() {
   const process = run ? all.find((p) => p.id === run.processId) : undefined;
   useEffect(() => {
     const r = document.documentElement.style;
-    r.setProperty("--accent", theme.accent); r.setProperty("--accent-ink", theme.accentInk); r.setProperty("--bg", theme.surface);
+    for (const [k, v] of Object.entries(themeVars(theme))) r.setProperty(k, v);
     document.title = theme.displayName;
   }, [theme.accent, theme.accentInk, theme.surface, theme.displayName]);
   useEffect(() => { if (PLATFORM && session) void send({ t: "sync" } as never); }, [session?.token]);

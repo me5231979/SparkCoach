@@ -30,6 +30,16 @@ export function contrast(a: string, b: string): number {
   return (x! + 0.05) / (y! + 0.05);
 }
 
+/** The accent for dark mode: the same color, mixed with white until it reads on the panel's dark cards (#1a1d24). */
+export function darkAccent(accent: string): string {
+  const rgb = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16));
+  for (let white = 0; white < 1; white += 0.05) {
+    const hex = "#" + rgb.map((c) => Math.round(c + (255 - c) * white).toString(16).padStart(2, "0")).join("");
+    if (contrast(hex, "#1a1d24") >= 5) return hex;
+  }
+  return "#ffffff";
+}
+
 const LOGO = /^data:image\/(png|svg\+xml|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
 export const MAX_LOGO_BYTES = 200 * 1024;
 

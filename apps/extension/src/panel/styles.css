@@ -1,6 +1,6 @@
 /* Neutral tokens until the Spark brand is set (PRD §13.5). */
-:root { --bg: #f7f7f9; --card: #fff; --ink: #14161c; --muted: #5d6170; --line: #e2e4ea; --accent: #3b5bdb; --good: #1e7a46; --bad: #b4232c; --warn: #8a5a00; }
-@media (prefers-color-scheme: dark) { :root { --bg: #111318; --card: #1a1d24; --ink: #eceef3; --muted: #a2a7b5; --line: #2c3039; --accent: #8ea4ff; --good: #5fd08e; --bad: #ff7b84; --warn: #f2c14e; } }
+:root { color-scheme: light; --bg: var(--brand-surface, #f7f7f9); --card: #fff; --ink: #14161c; --muted: #5d6170; --line: #e2e4ea; --accent: var(--brand-accent, #3b5bdb); --accent-ink: var(--brand-accent-ink, #fff); --good: #1e7a46; --bad: #b4232c; --warn: #8a5a00; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #111318; --card: #1a1d24; --ink: #eceef3; --muted: #a2a7b5; --line: #2c3039; --accent: var(--brand-accent-dark, #8ea4ff); --accent-ink: #14161c; --good: #5fd08e; --bad: #ff7b84; --warn: #f2c14e; } }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .app { padding: 12px 14px 24px; }
@@ -17,7 +17,7 @@ input, select, button { font: inherit; color: inherit; }
 .dept { display: block; font-size: 13px; margin: 6px 0; }
 button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 button.ghost { background: transparent; }
 button:disabled { cursor: default; }
 .step-title { font-size: 17px; margin: 4px 0 6px; }
@@ -42,6 +42,8 @@ button:disabled { cursor: default; }
 .actions { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 16px; }
 .prep p { margin: 4px 0; }
 .top .logo { height: 22px; width: auto; max-width: 120px; object-fit: contain; vertical-align: middle; }
+/* Logos are made for light backgrounds. */
+@media (prefers-color-scheme: dark) { .top .logo { background: #fff; border-radius: 4px; padding: 2px 4px; } }
 body { background: var(--bg); }
 .ask-fab { position: fixed; right: 14px; bottom: 14px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
 .ask { position: fixed; left: 8px; right: 8px; bottom: 8px; max-height: 70vh; display: flex; flex-direction: column; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 8px 28px rgba(0,0,0,.22); }
