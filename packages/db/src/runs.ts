@@ -1,6 +1,6 @@
 // Training records. The server is the source of truth for levels: it re-applies the throttle from each run's
 // step outcomes (COACHING-MODEL §4). Idempotent on the client's runId.
-import { independence, isReady, throttle, START, type Level, type Levels, type PartState } from "@spark/core";
+import { countedLevels, independence, isReady, throttle, START, type Level, type Levels, type PartState } from "@spark/core";
 import { withOrg } from "./client.ts";
 
 export type RunIn = {
@@ -31,7 +31,7 @@ export async function recordRun(orgId: string, userId: string, run: RunIn): Prom
     const steps = run.steps.filter((s) => known.has(s.id));
     const inserted = await tx`insert into runs (id, org_id, user_id, process_id, version, started_at, finished_at, status, independence, misses)
       values (${run.runId}, ${orgId}, ${userId}, ${p.id}, ${run.version}, ${new Date(run.startedAt)}, ${run.finishedAt ? new Date(run.finishedAt) : null}, ${run.status},
-        ${independence(steps.filter((s) => s.level).map((s) => s.level as Level))}, ${steps.filter((s) => s.outcome === "miss").length})
+        ${independence(countedLevels(steps))}, ${steps.filter((s) => s.outcome === "miss").length})
       on conflict (id) do nothing returning id`;
     if (inserted.length) {
       for (const s of steps) {
@@ -47,7 +47,7 @@ export async function recordRun(orgId: string, userId: string, run: RunIn): Prom
       }
     }
     const recent = await tx<{ status: "completed" | "abandoned"; levels: number[] }[]>`
-      select r.status, coalesce(array_agg(sr.level) filter (where sr.level is not null), '{}') as levels
+      select r.status, coalesce(array_agg(case when sr.outcome = 'skipped' then 1 else sr.level end) filter (where sr.level is not null), '{}') as levels
       from runs r left join step_results sr on sr.run_id = r.id
       where r.user_id = ${userId} and r.process_id = ${p.id} group by r.id order by r.finished_at nulls first, r.started_at`;
     return { ok: true as const, ready: isReady(recent.map((r) => ({ status: r.status, levels: r.levels as Level[] }))) };

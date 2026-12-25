@@ -4,6 +4,7 @@ import type { Process, Theme } from "@spark/core";
 import { DEFAULT_THEME } from "@spark/core";
 import { API_ORIGIN, PROCESSES } from "../generated/content.ts";
 
+export { hostAllowed, patternFor } from "./hosts.ts";
 export const PLATFORM = !!API_ORIGIN;
 export type Published = Process & { version?: number };
 export type ContentCache = { hash: string; processes: Published[]; approvedDomains: string[]; theme: Theme; at: number };
@@ -11,12 +12,3 @@ export type ContentCache = { hash: string; processes: Published[]; approvedDomai
 export const bundled = (): Published[] => PROCESSES as Published[];
 export const fromCache = (c: ContentCache | null): Published[] => (PLATFORM ? c?.processes ?? [] : bundled());
 export const themeFrom = (c: ContentCache | null): Theme => c?.theme ?? DEFAULT_THEME;
-
-/** Exact host match against approved systems (no wildcards). */
-export const hostAllowed = (host: string, systems: string[]) => systems.some((s) => s.toLowerCase() === host.toLowerCase());
-
-/** Chrome match pattern for an approved host (keeps the port, e.g. localhost:4310). */
-export const patternFor = (h: string) => {
-  const host = h.split(":")[0]!;
-  return `${host === "localhost" || /^127\./.test(host) ? "http" : "https"}://${h}/*`;
-};

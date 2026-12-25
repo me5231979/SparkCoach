@@ -267,6 +267,15 @@ function ScreenStepView({ run, step }: { run: Run; step: ScreenStep }) {
         {run.level === 3 && !run.askedHelp && <button onClick={() => void send({ t: "askHelp" })}>Show me</button>}
         {!step.check && <button className="primary" onClick={() => void send({ t: "confirm" })}>I did it</button>}
       </div>
+      {step.check && (
+        <div className="row">
+          <span className="facts" style={{ flexBasis: "100%", margin: 0 }} role="status">
+            {run.tries ? "I looked again. If this step is still showing, reload the page and try again, or skip it." : "Did it and nothing happened?"}
+          </span>
+          <button onClick={() => void send({ t: "tryAgain" })}>Try again</button>
+          <button className="ghost" onClick={() => void send({ t: "skip" })}>Skip this step</button>
+        </div>
+      )}
     </section>
   );
 }
@@ -293,11 +302,12 @@ function OffScreen({ step }: { step: Exclude<Step, ScreenStep> }) {
 function Recap({ run, process }: { run: Run; process: Process }) {
   const screens = run.results.filter((r) => r.type === "screen");
   const right = screens.filter((r) => r.outcome === "right").length;
+  const skipped = screens.filter((r) => r.outcome === "skipped").length;
   return (
     <main className="recap">
       <h2>Done: {process.title}</h2>
       <p>{process.recap.summary}</p>
-      <p className="facts">{right} of {screens.length} on-screen steps right first time · independence {runIndependence(run)}%</p>
+      <p className="facts">{right} of {screens.length} on-screen steps right first time{skipped ? ` · ${skipped} skipped` : ""} · independence {runIndependence(run)}%</p>
       {process.recap.nextSteps?.length ? <><h3>Next</h3><ul>{process.recap.nextSteps.map((n) => <li key={n}>{n}</li>)}</ul></> : null}
       <button className="primary" onClick={() => void chrome.storage.local.set({ [K.run]: null })}>Back to processes</button>
     </main>

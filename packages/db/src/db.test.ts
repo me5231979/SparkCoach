@@ -112,6 +112,19 @@ d("database", () => {
     expect(await I.totals(acme.id)).toMatchObject({ runs: 2, coaches: 1 });
   });
 
+  it("a skipped step never counts as able alone, keeps its level, and shows in Insight", async () => {
+    const before = (await R.levelsFor(acme.id, acmeAdmin.id))["demo-change-owner"]!["submit"];
+    const steps = (demo as Process).steps.map((s) => ({ id: s.id, type: s.type, ...(s.type === "screen" ? { level: 4 } : {}), outcome: (s.id === "submit" ? "skipped" : s.type === "screen" ? "right" : "done") as "right" | "done" | "skipped", seconds: 3, hints: 0 }));
+    for (let i = 0; i < 2; i++) {
+      const now = new Date(Date.now() + 1000 * (i + 1)).toISOString();
+      const r = await R.recordRun(acme.id, acmeAdmin.id, { runId: crypto.randomUUID(), processId: "demo-change-owner", version: 1, startedAt: now, finishedAt: now, status: "completed", steps });
+      expect(r).toMatchObject({ ok: true, ready: false });
+    }
+    expect((await R.levelsFor(acme.id, acmeAdmin.id))["demo-change-owner"]!["submit"]).toEqual(before);
+    expect((await I.learnerTable(acme.id))[0]).toMatchObject({ ready: false, lastIndependence: 83 });
+    expect((await I.mostMissed(acme.id)).find((m) => m.step_id === "submit")).toMatchObject({ misses: 0, skips: 2, total: 2 });
+  });
+
   it("brand kit: validated colors, .md docs", async () => {
     expect(await O.setBranding(acme.id, acmeAdmin.id, { displayName: "Acme Coach", accent: "#0b6e4f" })).toMatchObject({ ok: true });
     expect(await O.setBranding(acme.id, acmeAdmin.id, { accent: "#ffff00" })).toMatchObject({ error: expect.stringMatching(/hard to read|stand out/) });

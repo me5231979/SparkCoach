@@ -4,12 +4,13 @@
 // returns booleans.
 import type { Target } from "@spark/core";
 import { Overlay, closestInteractive, matches, resolve, runCheck } from "@spark/dom";
-import { hostAllowed } from "./lib/content.ts";
+import { hostAllowed } from "./lib/hosts.ts";
 import { send, type TabView, type WorkerMsg } from "./lib/messages.ts";
 
 const overlay = new Overlay();
 let view: TabView = null;
 let stepKey = "";
+let tryKey = "";
 let passedKey = "";
 let lastFound: boolean | null = null;
 let missingTimer: number | undefined;
@@ -25,14 +26,18 @@ function evaluate() {
   listen();
   const v = view!;
   const key = `${v.runId}:${v.step.id}`;
-  if (key !== stepKey) { stepKey = key; lastFound = null; clicked = []; clearTimeout(missingTimer); missingTimer = undefined; }
+  if (key !== stepKey) { stepKey = key; clicked = []; }
+  const attempt = `${key}:${v.attempt}`;
+  if (attempt !== tryKey) { tryKey = attempt; passedKey = ""; lastFound = null; clearTimeout(missingTimer); missingTimer = undefined; }
 
   const found = resolve(v.step.target, document);
   if (v.spotlight && found) overlay.show(found.el, v.label, v.step.instruction, true, v.accent);
   else overlay.hide();
   reportFound(v.step.id, found?.strategy);
 
-  if (v.step.check && passedKey !== key) {
+  // The worker only takes "passed" while the step is waiting to be done, so don't use it up during a question.
+  if (!v.waiting) passedKey = "";
+  else if (v.step.check && passedKey !== key) {
     const ok = runCheck(v.step.check, { doc: document, href: location.href, clicked: (t) => clicked.some((c) => JSON.stringify(c) === JSON.stringify(t)) });
     if (ok) { passedKey = key; void send({ t: "passed", stepId: v.step.id }); }
   }
@@ -96,7 +101,7 @@ function listen() {
 
 function stop() {
   overlay.hide();
-  stepKey = ""; lastFound = null; clicked = [];
+  stepKey = ""; tryKey = ""; lastFound = null; clicked = [];
   clearTimeout(missingTimer); clearTimeout(evalTimer); missingTimer = undefined;
   if (!listening) return;
   listening = false;

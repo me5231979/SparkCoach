@@ -1,9 +1,10 @@
 // The run state machine, as pure functions over plain data so it can be unit-tested without Chrome.
 // The service worker is the only caller and the only writer of the stored run.
 import {
-  checksFor, levelNote, outcomeOf, partState, promptsFor, stepsFor, throttle, independence,
+  checksFor, countedLevels, LEVELS, levelNote, outcomeOf, partState, promptsFor, stepsFor, throttle, independence,
   type AskedQuestion, type Level, type Levels, type Process, type Step,
 } from "@spark/core";
+import type { TabView } from "./messages.ts";
 
 export type Phase = "prompt" | "do" | "check" | "confirm";
 export type StepResult = { id: string; type: Step["type"]; level?: Level; outcome: "right" | "miss" | "done" | "skipped"; seconds: number; hints: number; resolved?: boolean; note?: string | null; less?: boolean };
@@ -36,6 +37,8 @@ export type Run = {
   lastNote: string | null;
   /** The learner chose "Less help" on this step (the server replays it before the outcome). */
   less?: boolean;
+  /** Times the learner clicked "Try again" on this step. */
+  tries?: number;
 };
 
 const now = () => Date.now();
@@ -57,7 +60,7 @@ const stepsOfRun = (run: Run, process: Process) => run.stepIds.map((id) => proce
 
 export function enterStep(run: Run, process: Process, levels: Levels) {
   const step = stepOf(run, process);
-  Object.assign(run, { stepStartedAt: now(), questions: [], qi: 0, picked: undefined, wrongAnswers: 0, askedHelp: false, mistakes: 0, hints: 0, feed: [], targetFound: null, resolved: false, less: false });
+  Object.assign(run, { stepStartedAt: now(), questions: [], qi: 0, picked: undefined, wrongAnswers: 0, askedHelp: false, mistakes: 0, hints: 0, feed: [], targetFound: null, resolved: false, less: false, tries: 0 });
   if (!step) return;
   if (step.type !== "screen") { Object.assign(run, { level: undefined, phase: "confirm", spotlight: false }); return; }
   const level = partState(levels, process.id, step.id).level;
@@ -110,6 +113,20 @@ export function askHelp(run: Run) {
   run.spotlight = true;
 }
 
+/** The coach didn't notice the step was done: have the page check again. */
+export function tryAgain(run: Run) {
+  if (run.phase !== "do") return;
+  run.tries = (run.tries ?? 0) + 1;
+  run.targetFound = null;
+}
+
+/** Move on without doing this step. It is recorded as skipped, and the help level stays where it was. */
+export function skip(run: Run, process: Process, levels: Levels): { levels: Levels } {
+  const step = stepOf(run, process);
+  if (step?.type !== "screen" || run.status !== "active" || run.phase !== "do") return { levels };
+  return advance(run, process, levels, true);
+}
+
 export function click(run: Run, process: Process, mistake: number) {
   const step = stepOf(run, process);
   if (!step || step.type !== "screen" || mistake < 0) return;
@@ -133,13 +150,15 @@ export function lessHelp(run: Run, process: Process, levels: Levels): Levels {
   return out;
 }
 
-export function advance(run: Run, process: Process, levels: Levels): { levels: Levels } {
+export function advance(run: Run, process: Process, levels: Levels, skipped = false): { levels: Levels } {
   const step = stepOf(run, process);
   if (!step) return { levels };
   const seconds = Math.round((now() - run.stepStartedAt) / 1000);
   let out = levels;
   let note: string | null = null;
-  if (step.type === "screen") {
+  if (step.type === "screen" && skipped) {
+    run.results.push({ id: step.id, type: "screen", level: run.level ?? 1, outcome: "skipped", seconds, hints: run.hints, resolved: run.resolved });
+  } else if (step.type === "screen") {
     const level = run.level ?? 1;
     const outcome = outcomeOf(level, { wrongAnswers: run.wrongAnswers, askedHelp: run.askedHelp, mistakes: run.mistakes, retried: false });
     const before = partState(levels, process.id, step.id);
@@ -159,4 +178,14 @@ export function advance(run: Run, process: Process, levels: Levels): { levels: L
 }
 
 /** Independence for the finished run: levels each screen step was run at. */
-export const runIndependence = (run: Run) => independence(run.results.filter((r) => r.level).map((r) => r.level!));
+export const runIndependence = (run: Run) => independence(countedLevels(run.results));
+
+/** What the run's tab needs to know: which step to watch, and whether to watch for it now. */
+export function viewFor(run: Run, process: Process, accent?: string): TabView {
+  const step = stepOf(run, process);
+  if (run.status !== "active" || step?.type !== "screen") return null;
+  return {
+    runId: run.runId, processId: run.processId, systems: process.systems, index: run.index, step, spotlight: run.spotlight,
+    label: `Step ${run.index + 1} · ${LEVELS[run.level ?? 1].name}`, waiting: run.phase === "do", attempt: run.tries ?? 0, ...(accent ? { accent } : {}),
+  };
+}

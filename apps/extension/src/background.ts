@@ -128,16 +128,13 @@ chrome.runtime.onStartup?.addListener(() => void serial(sync));
 
 // ── The run ───────────────────────────────────────────────────────────────────────────────────────────────────
 
-const labels = ["", "Guide", "Prompt", "On call", "Off"];
 async function processes() { return fromCache(await get<ContentCache | null>(K.content, null)); }
 
 async function viewOf(run: R.Run | null): Promise<TabView> {
   if (!run || run.status !== "active") return null;
   const cache = await get<ContentCache | null>(K.content, null);
   const process = fromCache(cache).find((p) => p.id === run.processId);
-  const step = process && R.stepOf(run, process);
-  if (!process || !step || step.type !== "screen") return null;
-  return { runId: run.runId, processId: run.processId, systems: process.systems, index: run.index, step, spotlight: run.spotlight, label: `Step ${run.index + 1} · ${labels[run.level ?? 1]}`, ...(cache?.theme ? { accent: cache.theme.accent } : {}) };
+  return process ? R.viewFor(run, process, cache?.theme?.accent) : null;
 }
 
 /** Tabs on the run's approved systems get the view; all others are told to stand down. */
@@ -213,6 +210,8 @@ async function handle(msg: Msg, sender: chrome.runtime.MessageSender): Promise<u
     case "next": if (fromPage) return; levels = R.next(run, process, levels).levels; break;
     case "askHelp": if (fromPage) return; R.askHelp(run); break;
     case "lessHelp": if (fromPage) return; levels = R.lessHelp(run, process, levels); break;
+    case "tryAgain": if (fromPage) return; R.tryAgain(run); break;
+    case "skip": if (fromPage) return; levels = R.skip(run, process, levels).levels; break;
     case "exit": if (fromPage) return; run.status = "exited"; run.spotlight = false; run.finishedAt = Date.now(); break;
     default: return;
   }

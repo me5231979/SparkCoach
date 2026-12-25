@@ -8,6 +8,8 @@ export type PanelMsg =
   | { t: "next" }               // continue after seeing an answer
   | { t: "askHelp" }
   | { t: "lessHelp" }
+  | { t: "tryAgain" }           // the coach missed it: check the page again
+  | { t: "skip" }               // move on without doing this step
   | { t: "exit" }
   | { t: "signIn"; code?: string }   // code: the manual fallback (paste from the web page)
   | { t: "signOut" }
@@ -22,7 +24,11 @@ export type ContentMsg =
   | { t: "target"; stepId: string; found: boolean; strategy?: string };
 
 /** What the worker tells the run's tab: which step to watch, and whether to spotlight it. Null = do nothing. */
-export type TabView = { runId: string; processId: string; systems: string[]; index: number; step: ScreenStep; spotlight: boolean; label: string; accent?: string } | null;
+export type TabView = { runId: string; processId: string; systems: string[]; index: number; step: ScreenStep; spotlight: boolean; label: string; accent?: string;
+  /** The step is waiting to be done. False while the panel is asking a question: a check that passes then would be lost. */
+  waiting: boolean;
+  /** Goes up each time the learner clicks "Try again", so the page checks and reports afresh. */
+  attempt: number } | null;
 export type WorkerMsg = { t: "view"; view: TabView };
 
 export type Msg = PanelMsg | ContentMsg;

@@ -19,7 +19,7 @@ export default async function Insight({ searchParams }: { searchParams: Promise<
         ))}
       </div>
       <h2>Who can do what</h2>
-      <p className="muted">Independence: Guide 0%, Prompt 33%, On call 67%, Off 100%, averaged over the coach's on-screen steps. "Able alone" means every step at Off for two runs in a row.</p>
+      <p className="muted">Independence: Guide 0%, Prompt 33%, On call 67%, Off 100%, averaged over the coach's on-screen steps. A skipped step counts as 0%. "Able alone" means every step at Off for two runs in a row.</p>
       <table>
         <thead><tr><th>Person</th><th>Coach</th><th>Runs</th><th>Last independence</th><th>Able alone</th><th>Last run</th></tr></thead>
         <tbody>
@@ -34,10 +34,10 @@ export default async function Insight({ searchParams }: { searchParams: Promise<
       </table>
       <h2>Where people get stuck</h2>
       <table>
-        <thead><tr><th>Coach</th><th>Step</th><th>Misses</th><th>Miss rate</th></tr></thead>
+        <thead><tr><th>Coach</th><th>Step</th><th>Misses</th><th>Miss rate</th><th>Skipped</th></tr></thead>
         <tbody>
-          {missed.length ? missed.map((m) => <tr key={`${m.title}-${m.step_id}`}><td>{m.title}</td><td>{m.step_id}</td><td>{m.misses}</td><td>{Math.round((100 * m.misses) / m.total)}%</td></tr>)
-            : <tr><td colSpan={4} className="muted">No missed steps yet.</td></tr>}
+          {missed.length ? missed.map((m) => <tr key={`${m.title}-${m.step_id}`}><td>{m.title}</td><td>{m.step_id}</td><td>{m.misses}</td><td>{m.total ? `${Math.round((100 * m.misses) / m.total)}%` : "-"}</td><td>{m.skips}</td></tr>)
+            : <tr><td colSpan={5} className="muted">No missed or skipped steps yet.</td></tr>}
         </tbody>
       </table>
     </>

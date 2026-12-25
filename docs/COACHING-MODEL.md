@@ -31,6 +31,8 @@ Each completed screen step yields one outcome:
   otherwise **miss**.
 - With screen awareness, an extra signal: if the step's completion check failed and she had to retry (e.g. wrong
   field value pattern, wrong page), it's a **miss** at any level.
+- **Skip this step** (shown when a step waits on a page check) records **skipped**: the level stays where it was, and
+  the step counts as Guide for independence and readiness. **Try again** only re-checks the page; it isn't a miss.
 
 ## 4. The throttle
 

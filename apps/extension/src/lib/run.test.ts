@@ -77,4 +77,31 @@ describe("run state machine", () => {
     expect(run.results.at(-1)).toMatchObject({ id: "tell-owner", type: "offline", outcome: "done" });
     expect(R.runIndependence(run)).toBe(100);
   });
+
+  it("a skipped step is recorded, leaves the level alone and lowers the score", () => {
+    let levels: Levels = {};
+    for (const s of p.steps) if (s.type === "screen") levels = at(levels, s.id, 4);
+    const run = R.newRun(p, levels, undefined, "r8");
+    const first = R.skip(run, p, levels);
+    expect(first.levels).toBe(levels);
+    expect(run).toMatchObject({ index: 1, lastNote: null });
+    expect(run.results[0]).toMatchObject({ id: "open-record", level: 4, outcome: "skipped" });
+    while (run.status === "active") levels = R.passed(run, p, levels).levels;
+    expect(R.runIndependence(run)).toBe(83); // 5 of 6 on-screen steps done alone
+  });
+
+  it("Skip and Try again only work while a step is waiting to be done", () => {
+    const levels = at({}, "open-record", 2);
+    const run = R.newRun(p, levels, undefined, "r9");
+    expect(R.viewFor(run, p)).toMatchObject({ waiting: false, attempt: 0 });
+    R.tryAgain(run); R.skip(run, p, levels);
+    expect(run).toMatchObject({ index: 0, tries: 0, results: [] });
+    for (const q of [...run.questions]) { R.pick(run, q.answer); R.next(run, p, levels); }
+    run.targetFound = false;
+    R.tryAgain(run);
+    expect(run.targetFound).toBeNull();
+    expect(R.viewFor(run, p)).toMatchObject({ waiting: true, attempt: 1 });
+    R.skip(run, p, levels);
+    expect(run).toMatchObject({ index: 1, tries: 0 });
+  });
 });

@@ -8,6 +8,10 @@ export function independence(levels: Level[]): number {
   return Math.round(mean * 100);
 }
 
+/** The levels that count for independence and readiness. A skipped step showed nothing, so it counts as Guide. */
+export const countedLevels = (steps: { level?: number; outcome: string }[]): Level[] =>
+  steps.filter((s) => s.level).map((s) => (s.outcome === "skipped" ? 1 : (s.level as Level)));
+
 /** Ready = every screen step at Off for two consecutive completed runs. Runs are oldest first. */
 export function isReady(runs: { status: "completed" | "abandoned"; levels: Level[] }[]): boolean {
   const done = runs.filter((r) => r.status === "completed");
