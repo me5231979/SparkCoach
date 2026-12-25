@@ -29,6 +29,7 @@ const EXPECTED_FETCH = API ? 1 : 0;
 // Platform builds (SPARK_API_ORIGIN set) download each org's published coaches after sign-in: nothing is bundled.
 // Offline builds (CI fixtures, demos) bundle validated processes from SPARK_PROCESSES.
 const { validateProcess } = await import(join(root, "packages/core/src/validate.ts"));
+const { EXTENSION_KEY } = await import(join(root, "packages/core/src/extension-id.ts"));
 const procDir = join(root, process.env.SPARK_PROCESSES || "fixtures/processes");
 const processes = API ? [] : readdirSync(procDir).filter((f) => f.endsWith(".process.json")).sort().map((f) => {
   const data = JSON.parse(readFileSync(join(procDir, f), "utf8"));
@@ -68,6 +69,7 @@ const manifest = {
   background: { service_worker: "background.js", type: "module" },
   ...(API
     ? {
+        key: EXTENSION_KEY, // a fixed id, so the web app can tell this extension from any other
         // Sign-in (identity), dynamic content scripts on the org's approved systems (scripting), periodic sync (alarms).
         permissions: ["storage", "sidePanel", "tabs", "identity", "scripting", "alarms"],
         host_permissions: [...new Set([`${API}/*`, ...hostPatterns])],
