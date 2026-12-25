@@ -1,12 +1,14 @@
 import { themeOf } from "@spark/core";
 import { requireCtx } from "../../../lib/session";
 
-export default async function Welcome() {
+export default async function Welcome({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const c = await requireCtx();
+  const { error } = await searchParams;
   const name = themeOf(c.org.branding).displayName;
   return (
     <>
       <h1>Get {name} in your browser</h1>
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="card">
         <ol>
           <li>Install the Spark extension for Chrome or Edge (your IT team may have installed it already).</li>

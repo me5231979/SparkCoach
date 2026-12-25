@@ -30,10 +30,17 @@ export async function ctx(): Promise<Ctx | null> {
   return { user, org, acting, can: (r) => roles.has(r) || (r !== "operator" && roles.has("admin")) };
 }
 
+/** Where this person starts: a page their role can open, so a redirect here never bounces back. */
+const homeOf = (c: Ctx) => (c.can("author") ? "/studio" : c.can("manager") ? "/insight" : "/welcome");
+export async function homePath(): Promise<string> {
+  const c = await ctx();
+  return c ? homeOf(c) : "/login";
+}
+
 export async function requireCtx(role?: Role): Promise<Ctx> {
   const c = await ctx();
   if (!c) redirect("/login");
-  if (role && !c.can(role)) redirect("/studio?error=" + encodeURIComponent("You don't have access to that page."));
+  if (role && !c.can(role)) redirect(`${homeOf(c)}?error=` + encodeURIComponent("You don't have access to that page."));
   return c;
 }
 

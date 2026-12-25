@@ -1,8 +1,9 @@
 import { learnerTable, mostMissed, totals } from "@spark/db";
 import { requireCtx } from "../../../lib/session";
 
-export default async function Insight() {
+export default async function Insight({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const c = await requireCtx("manager");
+  const { error } = await searchParams;
   const [rows, missed, t] = await Promise.all([learnerTable(c.org.id), mostMissed(c.org.id), totals(c.org.id)]);
   const ready = rows.filter((r) => r.ready).length;
   return (
@@ -11,6 +12,7 @@ export default async function Insight() {
         <h1 style={{ margin: 0 }}>Insight</h1>
         <a className="btn" href="/insight-export">Download CSV</a>
       </div>
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="grid2" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
         {[["People", t.learners], ["Live coaches", t.coaches], ["Runs", t.runs], ["Able to do it alone", ready]].map(([l, v]) => (
           <div key={String(l)} className="card"><div className="stat">{v}</div><div className="muted">{l}</div></div>

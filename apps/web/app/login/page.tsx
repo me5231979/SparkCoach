@@ -5,7 +5,7 @@ import { setSessionCookie } from "../../lib/session";
 
 export const dynamic = "force-dynamic";
 
-const safeNext = (n: unknown) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") ? n : "/studio");
+const safeNext = (n: unknown) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") ? n : "/");
 
 async function login(form: FormData) {
   "use server";
