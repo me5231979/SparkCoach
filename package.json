@@ -24,6 +24,10 @@
     "e2e:privacy": "npm run build:ext && playwright test e2e/privacy.spec.ts --project offline --trace off",
     "e2e:build-platform": "SPARK_API_ORIGIN=http://localhost:3100 SPARK_DEV_HOSTS=localhost:4310 SPARK_OUT=dist-platform npm run build -w @spark/extension && npm run build:web"
   },
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "zod": "^4.6.7"
+  },
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "@types/node": "^22.20.5",
