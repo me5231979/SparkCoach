@@ -1,5 +1,8 @@
 import { strToU8, zipSync } from "fflate";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const calls = vi.hoisted(() => [] as unknown[]);
+vi.mock("@vercel/blob", () => ({ get: async (p: string) => { calls.push(p); return null; }, del: async (p: string[]) => { calls.push(p); } }));
 
 describe("pptxText", async () => {
   // lib/sources.ts imports "server-only"; test the parser through a tiny re-export-free copy of the input.
@@ -13,5 +16,13 @@ describe("pptxText", async () => {
       "ppt/media/image1.png": new Uint8Array([1, 2, 3]),
     });
     expect(pptxText(zip)).toBe("Slide 2:\nClick Save & Close\nSpeaker notes: Say why it matters\n\nSlide 10:\nTen");
+  });
+});
+
+describe("uploaded files", async () => {
+  const { toSources } = await import("./sources.ts");
+  it.each(["orgs/b/sources/plan.pdf", "orgs/a/sources/../../b/sources/plan.pdf", "orgs/a/sources/%2e%2e/x.pdf", "https://other.test/plan.pdf"])("never reads or deletes %s for company a", async (pathname) => {
+    await expect(toSources([{ pathname, name: "x", contentType: "application/pdf" }], "a")).rejects.toThrow(/isn't yours/);
+    expect(calls).toEqual([]);
   });
 });

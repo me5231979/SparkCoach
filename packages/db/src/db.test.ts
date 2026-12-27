@@ -180,6 +180,11 @@ d("database", () => {
     expect(await R.recordRun(globex.id, globexAdmin.id, { runId: crypto.randomUUID(), processId: "demo-change-owner", version: 1, startedAt: new Date().toISOString(), status: "completed", steps: [] })).toEqual({ error: "Unknown coach or version." });
   });
 
+  it("the audit log can't be changed or erased by the app", async () => {
+    await expect(withOrg(acme.id, (tx) => tx`delete from audit_log`)).rejects.toThrow(/permission denied/);
+    await expect(withOrg(acme.id, (tx) => tx`update audit_log set action = 'x'`)).rejects.toThrow(/permission denied/);
+  });
+
   it("app transactions run as a role that cannot bypass RLS", async () => {
     const r = await withOrg(acme.id, async (tx) => (await tx<{ u: string; b: boolean }[]>`select current_user as u, rolbypassrls as b from pg_roles where rolname = current_user`)[0]);
     expect(r).toEqual({ u: "spark_rls", b: false });

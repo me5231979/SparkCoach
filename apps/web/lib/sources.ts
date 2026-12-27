@@ -22,7 +22,7 @@ const xmlText = (xml: string) =>
 
 /** PowerPoint: each slide's text, then its speaker notes, in slide order. */
 export function pptxText(buf: Uint8Array): string {
-  const files = unzipSync(buf, { filter: (f) => /^ppt\/(slides|notesSlides)\/(slide|notesSlide)\d+\.xml$/.test(f.name) });
+  const files = unzipSync(buf, { filter: (f) => f.originalSize < 5_000_000 && /^ppt\/(slides|notesSlides)\/(slide|notesSlide)\d+\.xml$/.test(f.name) });
   const num = (n: string) => Number(n.match(/(\d+)\.xml$/)![1]);
   const slides = Object.keys(files).filter((n) => n.startsWith("ppt/slides/")).sort((a, b) => num(a) - num(b));
   return slides.map((s) => {
@@ -34,9 +34,11 @@ export function pptxText(buf: Uint8Array): string {
 
 export async function toSources(files: Uploaded[], orgId: string): Promise<Source[]> {
   const out: Source[] = [];
+  // Check every path before anything is read or deleted: one plain file name, in this company's own folder.
+  const folder = `orgs/${orgId}/sources/`;
+  if (!Array.isArray(files) || files.length > 200 || !files.every((f) => typeof f?.pathname === "string" && f.pathname.startsWith(folder) && /^[\w-][\w.-]*$/.test(f.pathname.slice(folder.length)))) throw new Error("That file isn't yours.");
   try {
     for (const f of files) {
-      if (!f.pathname.startsWith(`orgs/${orgId}/sources/`)) throw new Error("That file isn't yours.");
       const buf = await bytes(f.pathname);
       const ct = f.contentType;
       if (ct === "application/pdf") out.push({ kind: "pdf", name: f.name, data: buf.toString("base64") });

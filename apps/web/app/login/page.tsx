@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
 import { createSession, signIn } from "@spark/db";
 import { limited } from "../../lib/api";
+import { safeNext } from "../../lib/safe-next";
 import { setSessionCookie } from "../../lib/session";
 
 export const dynamic = "force-dynamic";
-
-const safeNext = (n: unknown) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") ? n : "/");
 
 async function login(form: FormData) {
   "use server";

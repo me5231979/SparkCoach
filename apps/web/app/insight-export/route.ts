@@ -1,7 +1,8 @@
 import { learnerTable } from "@spark/db";
 import { ctx } from "../../lib/session";
 
-const cell = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
+// Every cell is quoted, and one that a spreadsheet would run as a formula starts with an apostrophe.
+const cell = (v: unknown) => `"${String(v ?? "").replace(/^(?=\s*[=+\-@])/, "'").replace(/"/g, '""')}"`;
 
 export async function GET() {
   const c = await ctx();
