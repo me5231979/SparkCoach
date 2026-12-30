@@ -2,5 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "installCommand": "cd ../.. && npm ci",
-  "buildCommand": "cd ../.. && npm run migrate -w @spark/db && cd apps/web && next build"
+  "buildCommand": "node --experimental-strip-types --no-warnings scripts/vercel-build.mjs",
+  "crons": [{ "path": "/api/cron/retention", "schedule": "0 4 * * *" }]
 }

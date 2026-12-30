@@ -2,10 +2,11 @@ import { headers } from "next/headers";
 import { AI_MODELS, aiSettings, encryptionReady, listBrandDocs, listPeople, pendingInvites } from "@spark/db";
 import { AiSettings } from "./AiSettings";
 import { requireCtx } from "../../../lib/session";
-import { invite, saveDomains } from "./actions";
+import { saveDomains } from "./actions";
 import { BrandKit } from "./BrandKit";
+import { InviteForm } from "./InviteForm";
 
-export default async function Settings({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; invite?: string; for?: string }> }) {
+export default async function Settings({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
   const c = await requireCtx("admin");
   const sp = await searchParams;
   const [people, invites, docs, ai] = await Promise.all([listPeople(c.org.id), pendingInvites(c.org.id), listBrandDocs(c.org.id), aiSettings(c.org.id)]);
@@ -32,20 +33,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </form>
 
       <h2 id="people">People</h2>
-      {sp.invite && (
-        <div className="ok" role="status">Send this invite link to {sp.for}. It works once and expires in 14 days:
-          <input readOnly value={`${origin}/invite/${sp.invite}`} aria-label="Invite link" style={{ marginTop: 6 }} /></div>
-      )}
-      <form action={invite} className="card">
-        <div className="grid2">
-          <div><label htmlFor="email">Email</label><input id="email" name="email" type="email" required /></div>
-          <div><label>Roles</label>
-            <div className="row">{[["author", "Author (makes coaches)"], ["manager", "Manager (sees Insight)"], ["admin", "Admin"]].map(([v, l]) => (
-              <label key={v} className="row" style={{ fontWeight: 400, margin: 0 }}><input type="checkbox" name="roles" value={v} /> {l}</label>))}</div>
-            <p className="muted">Everyone is a learner.</p></div>
-        </div>
-        <button className="primary">Create invite link</button>
-      </form>
+      <InviteForm origin={origin} />
       <table>
         <thead><tr><th>Name</th><th>Email</th><th>Roles</th></tr></thead>
         <tbody>

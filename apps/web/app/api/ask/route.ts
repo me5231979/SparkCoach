@@ -8,7 +8,7 @@ import { body, extUser, fail, json, limited } from "../../../lib/api";
 export async function POST(req: Request) {
   const u = await extUser(req);
   if (!u) return fail("Sign in again.", 401);
-  if (limited(`ask:${u.id}`, 40, 10 * 60_000)) return fail("You've asked a lot in a short time. Try again in a few minutes.", 429);
+  if (await limited(`ask:${u.id}`, 40, 10 * 60_000)) return fail("You've asked a lot in a short time. Try again in a few minutes.", 429);
   const b = await body<{ question?: string; history?: { role: "user" | "assistant"; text: string }[]; processId?: string; stepId?: string }>(req, 20_000);
   if (!b?.question) return fail("Type a question first.");
   const ai = await creds(u.orgId);

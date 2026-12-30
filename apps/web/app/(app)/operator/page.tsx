@@ -1,11 +1,12 @@
 import { headers } from "next/headers";
 import { listOrgs } from "@spark/db";
 import { requireCtx } from "../../../lib/session";
-import { addCustomer, openOrg, savePlan } from "./actions";
+import { openOrg, savePlan } from "./actions";
+import { AddCustomer } from "./AddCustomer";
 
-export default async function Operator({ searchParams }: { searchParams: Promise<{ error?: string; invite?: string; for?: string }> }) {
+export default async function Operator({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   await requireCtx("operator");
-  const { error, invite, for: who } = await searchParams;
+  const { error } = await searchParams;
   const orgs = await listOrgs();
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
@@ -14,20 +15,7 @@ export default async function Operator({ searchParams }: { searchParams: Promise
       <h1>Customers</h1>
       <p className="muted">Each customer gets their own walled-off space: their coaches, people, brand kit and records.</p>
       {error && <p className="error" role="alert">{error}</p>}
-      {invite && (
-        <div className="ok" role="status">
-          Send this invite link to {who}. It works once and expires in 14 days:
-          <input readOnly value={`${origin}/invite/${invite}`} aria-label="Invite link" style={{ marginTop: 6 }} />
-        </div>
-      )}
-      <form action={addCustomer} className="card">
-        <h2 style={{ marginTop: 0 }}>Add a customer</h2>
-        <div className="grid2">
-          <div><label htmlFor="name">Company name</label><input id="name" name="name" required /></div>
-          <div><label htmlFor="adminEmail">Their admin's email (optional)</label><input id="adminEmail" name="adminEmail" type="email" /></div>
-        </div>
-        <p><button className="primary">Add customer</button></p>
-      </form>
+      <AddCustomer origin={origin} />
       <table>
         <thead><tr><th>Company</th><th>Systems</th><th>AI</th><th>Plan and add-ons</th><th></th></tr></thead>
         <tbody>

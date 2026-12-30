@@ -11,7 +11,7 @@ work. Design docs live in [`docs/`](docs/) (start with `docs/PRD.md`); conventio
 | `packages/core` | Process schema + validator, coaching engine (levels, throttle, questions), record math |
 | `packages/dom` | Page engine: targeting, completion checks, spotlight overlay, Recorder capture. Privacy-guarded |
 | `apps/extension` | Chrome/Edge MV3 extension: side panel, service worker, content script; network + privacy build guards |
-| `apps/web` | Next.js on Vercel (`spark-app`): API, and later Studio, Insight, Admin |
+| `apps/web` | Next.js on Vercel (`spark-app`): API, Studio, Insight, Settings, operator |
 | `fixtures/` | Mock systems and test processes for CI (not product content) |
 | `e2e/` | Playwright: extension on fixture apps, privacy suite |
 
@@ -29,3 +29,5 @@ npm run fixtures       # mock Records app on :4310
 ```
 
 Load `apps/extension/dist` as an unpacked extension in Chrome to try it against `npm run fixtures`.
+
+Copyright © 2026 Matchlight. All rights reserved. See [`LICENSE`](LICENSE).

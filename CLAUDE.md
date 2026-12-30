@@ -24,10 +24,11 @@ Read `docs/PRD.md` first; the other docs in `docs/` are the design.
 ## Stack
 
 - npm workspaces monorepo: `apps/extension` (MV3, esbuild, React side panel), `apps/web` (Next.js App Router on
-  Vercel), `packages/{core,dom,adapters,ai}`, `e2e/` (Playwright), `fixtures/apps/` (mock systems for CI).
-- Postgres (Neon via Vercel Marketplace) with Drizzle; Vercel Blob (private) for attachments; WorkOS for SSO/SCIM;
-  Anthropic SDK default model `claude-sonnet-5-5` (override per org), adapters for a customer's own AI gateway (e.g. Azure OpenAI).
-- TypeScript strict everywhere. Zod for API input and AI output schemas.
+  Vercel), `packages/{core,dom,ai,db}`, `e2e/` (Playwright), `fixtures/` (mock systems for CI).
+- Postgres (Neon via Vercel Marketplace) with postgres.js and row-level security; email + password (scrypt) and
+  hashed session tokens; Vercel Blob (private) for attachments; Anthropic SDK default model `claude-sonnet-5-5`
+  (override per org). There is no `packages/adapters` package and no WorkOS SSO/SCIM in this tree yet.
+- TypeScript strict everywhere. Process files are checked against `packages/core/process.schema.json`.
 
 ## Commands (create these in Phase 0)
 

@@ -1,6 +1,8 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSession, signIn } from "@spark/db";
 import { limited } from "../../lib/api";
+import { clientIp } from "../../lib/client-ip";
 import { safeNext } from "../../lib/safe-next";
 import { setSessionCookie } from "../../lib/session";
 
@@ -10,7 +12,10 @@ async function login(form: FormData) {
   "use server";
   const email = String(form.get("email") ?? "").trim();
   const next = safeNext(form.get("next"));
-  if (limited(`login:${email.toLowerCase()}`, 10, 10 * 60_000)) redirect(`/login?error=${encodeURIComponent("Too many tries. Wait a few minutes.")}&next=${encodeURIComponent(next)}`);
+  const ip = clientIp(await headers());
+  const emailLimited = await limited(`login:${ip}:${email.toLowerCase()}`, 10, 10 * 60_000);
+  const ipLimited = await limited(`login-ip:${ip}`, 30, 10 * 60_000);
+  if (emailLimited || ipLimited) redirect(`/login?error=${encodeURIComponent("Too many tries. Wait a few minutes.")}&next=${encodeURIComponent(next)}`);
   const u = await signIn(email, String(form.get("password") ?? ""));
   if (!u) redirect(`/login?error=${encodeURIComponent("That email and password don't match.")}&next=${encodeURIComponent(next)}`);
   const s = await createSession(u.orgId, u.id, "web");
