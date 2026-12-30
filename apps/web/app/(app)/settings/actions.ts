@@ -5,18 +5,22 @@ import type { Branding } from "@spark/core";
 import { createInvite, deleteBrandDoc, saveBrandDoc, setApprovedDomains, setBranding, type Role } from "@spark/db";
 import { requireCtx } from "../../../lib/session";
 
+export type InviteState = { error?: string; token?: string; email?: string };
+
 export async function saveDomains(form: FormData) {
   const c = await requireCtx("admin");
   const r = await setApprovedDomains(c.org.id, c.user.id, String(form.get("domains") ?? "").split(/[\s,]+/));
   redirect("/settings?" + ("error" in r ? `error=${encodeURIComponent(r.error)}` : "saved=systems"));
 }
 
-export async function invite(form: FormData) {
+export async function invite(_prev: InviteState, form: FormData): Promise<InviteState> {
   const c = await requireCtx("admin");
   const roles = form.getAll("roles").map(String) as Role[];
   const email = String(form.get("email") ?? "").trim();
   const r = await createInvite(c.org.id, c.user.id, email, roles);
-  redirect("/settings?" + ("error" in r ? `error=${encodeURIComponent(r.error)}` : `invite=${encodeURIComponent(r.token)}&for=${encodeURIComponent(email)}`) + "#people");
+  if ("error" in r) return { error: r.error };
+  revalidatePath("/settings");
+  return { token: r.token, email };
 }
 
 export async function saveBrand(b: Branding): Promise<{ error?: string }> {

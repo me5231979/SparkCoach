@@ -1,6 +1,6 @@
 // Helpers for the extension API: bearer-token auth, JSON in/out, plain-sentence errors.
 import "server-only";
-import { sessionUser, type SessionUser } from "@spark/db";
+import { hitLimit, sessionUser, type SessionUser } from "@spark/db";
 
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 export const fail = (error: string, status = 400) => json({ error }, status);
@@ -17,12 +17,7 @@ export async function body<T>(req: Request, max = 200_000): Promise<T | null> {
   try { return JSON.parse(text) as T; } catch { return null; }
 }
 
-// Simple per-instance rate limit (PRD: Ask 40 per 10 min). Good enough for the MVP; move to a shared store later.
-const hits = new Map<string, number[]>();
-export function limited(key: string, max: number, windowMs: number): boolean {
-  const now = Date.now();
-  const arr = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-  arr.push(now);
-  hits.set(key, arr);
-  return arr.length > max;
+// Shared Postgres rate limit (PRD: Ask 40 per 10 min). Holds across serverless instances.
+export async function limited(key: string, max: number, windowMs: number): Promise<boolean> {
+  return hitLimit(key, max, windowMs);
 }

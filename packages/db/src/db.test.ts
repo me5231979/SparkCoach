@@ -11,6 +11,8 @@ import * as O from "./orgs.ts";
 import * as P from "./processes.ts";
 import * as R from "./runs.ts";
 import * as I from "./insight.ts";
+import { hitLimit } from "./limits.ts";
+import { purgeExpiredRecords } from "./retention.ts";
 
 const ADMIN = process.env.SPARK_TEST_DATABASE_URL;
 const d = ADMIN ? describe : describe.skip;
@@ -200,5 +202,29 @@ d("database", () => {
     expect(await system(async () => 1)).toBe(1);
     const none = await (await import("./client.ts")).db().begin(async (tx) => { await tx`set local role spark_rls`; return (await tx`select id from processes`).length; });
     expect(none).toBe(0);
+  });
+
+  it("rate limits are shared in Postgres and keyed independently", async () => {
+    const key = `test:${crypto.randomUUID()}`;
+    expect(await hitLimit(key, 2, 60_000)).toBe(false);
+    expect(await hitLimit(key, 2, 60_000)).toBe(false);
+    expect(await hitLimit(key, 2, 60_000)).toBe(true);
+    expect(await hitLimit(`${key}:other`, 2, 60_000)).toBe(false);
+    const seen = await withOrg(acme.id, async (tx) => (await tx`select id from rate_limit_hits`).length);
+    expect(seen).toBe(0);
+  });
+
+  it("retention deletes runs older than the org setting", async () => {
+    const proc = (await P.listProcesses(acme.id))[0]!;
+    const oldId = crypto.randomUUID();
+    await system((tx) => tx`insert into runs (id, org_id, user_id, process_id, version, started_at, finished_at, status, independence, misses)
+      values (${oldId}, ${acme.id}, ${acmeAdmin.id}, ${proc.id}, 1, now() - interval '400 days', now() - interval '400 days', 'completed', 0, 0)`);
+    await system((tx) => tx`update orgs set retention_days = 365 where id = ${acme.id}`);
+    const before = (await I.totals(acme.id)).runs;
+    const purged = await purgeExpiredRecords();
+    expect(purged.runs).toBeGreaterThanOrEqual(1);
+    expect((await I.totals(acme.id)).runs).toBe(before - 1);
+    const still = await withOrg(acme.id, async (tx) => (await tx`select id from runs where id = ${oldId}`).length);
+    expect(still).toBe(0);
   });
 });

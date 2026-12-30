@@ -1,20 +1,28 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createInvite, createOrg, setPlan } from "@spark/db";
 import { ORG_COOKIE, requireCtx } from "../../../lib/session";
 
-export async function addCustomer(form: FormData) {
+export type AddCustomerState = { error?: string; token?: string; email?: string; ok?: boolean };
+
+export async function addCustomer(_prev: AddCustomerState, form: FormData): Promise<AddCustomerState> {
   const c = await requireCtx("operator");
   const r = await createOrg(c.user.orgId, c.user.id, String(form.get("name") ?? ""));
-  if ("error" in r) redirect("/operator?error=" + encodeURIComponent(r.error));
+  if ("error" in r) return { error: r.error };
   const email = String(form.get("adminEmail") ?? "").trim();
   if (email) {
     const inv = await createInvite(r.id, c.user.id, email, ["admin", "author", "manager"]);
-    if ("error" in inv) redirect("/operator?error=" + encodeURIComponent(inv.error));
-    redirect(`/operator?invite=${encodeURIComponent(inv.token)}&for=${encodeURIComponent(email)}`);
+    if ("error" in inv) {
+      revalidatePath("/operator");
+      return { error: inv.error };
+    }
+    revalidatePath("/operator");
+    return { token: inv.token, email };
   }
-  redirect("/operator");
+  revalidatePath("/operator");
+  return { ok: true };
 }
 
 export async function openOrg(form: FormData) {
