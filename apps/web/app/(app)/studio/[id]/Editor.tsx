@@ -1,8 +1,8 @@
 "use client";
 // The coach editor: every field of a Spark process without touching JSON (an Advanced view is there if needed).
 import type { Callout, Check, Process, ScreenStep, Step, Target } from "@spark/core";
-import { useState, useTransition } from "react";
-import { renameSteps, titleIds } from "../../../../lib/step-ids";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { newStepId, renameSteps, titleIds } from "../../../../lib/step-ids";
 import { publishAction, saveAction } from "../actions";
 
 const ROLES = ["button", "link", "textbox", "combobox", "checkbox", "radio", "tab", "menuitem", "option", "dialog"];
@@ -82,8 +82,8 @@ function StepCard({ step, i, n, update, move, remove }: { step: Step; i: number;
         <select aria-label="Step type" value={step.type} onChange={(e) => setType(e.target.value as Step["type"])} style={{ width: "auto" }}>
           <option value="screen">On screen</option><option value="checkpoint">Stop and check</option><option value="offline">Off screen</option>
         </select>
-        <button type="button" onClick={() => move(-1)} disabled={i === 0} aria-label="Move up">↑</button>
-        <button type="button" onClick={() => move(1)} disabled={i === n - 1} aria-label="Move down">↓</button>
+        <button type="button" id={`up-${step.id}`} onClick={() => move(-1)} disabled={i === 0} aria-label="Move up">↑</button>
+        <button type="button" id={`down-${step.id}`} onClick={() => move(1)} disabled={i === n - 1} aria-label="Move down">↓</button>
         <button type="button" className="danger" onClick={remove} aria-label="Delete step">✕</button>
       </header>
       <div className="grid2">
@@ -105,7 +105,7 @@ function StepCard({ step, i, n, update, move, remove }: { step: Step; i: number;
           <div className="grid2">
             <input id={`${idp}m`} value={s.commonMistakes?.[0]?.when.clicked.name ?? ""} placeholder="e.g. Edit Details"
               onChange={(e) => { const say = s.commonMistakes?.[0]?.say ?? ""; const { commonMistakes: _m, ...rest } = s; update(e.target.value ? { ...rest, commonMistakes: [{ when: { clicked: { role: "button", name: e.target.value } }, say }] } : rest); }} />
-            <input aria-label="What the coach says" value={s.commonMistakes?.[0]?.say ?? ""} placeholder="What the coach says"
+            <input aria-label="Common mistake: what the coach says" value={s.commonMistakes?.[0]?.say ?? ""} placeholder="What the coach says"
               disabled={!s.commonMistakes?.length} onChange={(e) => update({ ...s, commonMistakes: [{ ...s.commonMistakes![0]!, say: e.target.value }] })} />
           </div>
         </>
@@ -126,11 +126,35 @@ export function Editor({ id, initial, initialErrors, systems, status, version }:
   const [dirty, setDirty] = useState(false);
   const [published, setPublished] = useState(version > 0);
 
+  const latest = useRef(p); latest.current = p;
+  const unsaved = dirty || (advanced && raw !== JSON.stringify(p, null, 2));
+
+  // Leaving with changes that aren't saved: ask first. Links and closing the tab are the browser's question; the
+  // buttons on this page that load or archive a version don't leave the page, so they are asked about here.
+  useEffect(() => {
+    if (!unsaved) return;
+    const leave = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    const submit = (e: Event) => {
+      if ((e.target as HTMLFormElement).getAttribute("action")?.startsWith("/")) return;
+      if (!confirm("You have changes that aren't saved. Go ahead and lose them?")) { e.preventDefault(); e.stopPropagation(); }
+    };
+    addEventListener("beforeunload", leave); document.addEventListener("submit", submit, true);
+    return () => { removeEventListener("beforeunload", leave); document.removeEventListener("submit", submit, true); };
+  }, [unsaved]);
+  useEffect(() => { document.title = `${p.title || "Untitled coach"} · Studio`; }, [p.title]);
+  // Moving, adding or deleting a step redraws the list. Put the keyboard back where it was working.
+  const goTo = useRef<string[]>([]), [said, setSaid] = useState("");
+  useEffect(() => {
+    const el = goTo.current.map((g) => document.getElementById(g) as HTMLButtonElement | null).find((x) => x && !x.disabled);
+    goTo.current = []; el?.focus();
+  }, [p.steps]);
+
   const change = (n: Process) => { setP(n); setDirty(true); setNote(null); };
   const updateStep = (i: number, s: Step) => change({ ...p, steps: p.steps.map((x, j) => (j === i ? s : x)) });
-  const move = (i: number, d: -1 | 1) => { const steps = [...p.steps]; const [s] = steps.splice(i, 1); steps.splice(i + d, 0, s!); change({ ...p, steps }); };
+  const move = (i: number, d: -1 | 1) => { const steps = [...p.steps]; const [s] = steps.splice(i, 1); steps.splice(i + d, 0, s!); goTo.current = d < 0 ? [`up-${s!.id}`, `down-${s!.id}`] : [`down-${s!.id}`, `up-${s!.id}`]; setSaid(`Moved to step ${i + d + 1} of ${steps.length}`); change({ ...p, steps }); };
+  const remove = (i: number) => { goTo.current = ["steps"]; setSaid(`Step ${i + 1} deleted`); change({ ...p, steps: p.steps.filter((_, j) => j !== i) }); };
   const addStep = () => {
-    let sid = `step-${p.steps.length + 1}`; while (p.steps.some((s) => s.id === sid)) sid += "x";
+    const sid = newStepId(p); goTo.current = [`s${p.steps.length}t`]; setSaid("");
     change({ ...p, steps: [...p.steps, { id: sid, type: "screen", title: "New step", instruction: "Click …", target: { role: "button", name: "" } }] });
   };
   // Step ids follow titles until the coach is first published (learner records refer to ids afterwards).
@@ -138,15 +162,22 @@ export function Editor({ id, initial, initialErrors, systems, status, version }:
   const callouts = p.callouts ?? [];
   const setCallouts = (c: Callout[]) => change({ ...p, callouts: c.length ? c : undefined } as Process);
 
-  const save = () => start(async () => { const r = await saveAction(id, renameSteps(p, names())); setErrors(r.errors); setDirty(false); setNote(r.errors.length ? null : "Saved."); });
+  const save = () => start(async () => {
+    const sent = p;
+    const r = await saveAction(id, renameSteps(p, names()));
+    setErrors(r.errors);
+    setDirty(latest.current !== sent); // what was typed meanwhile is still to be saved
+    setNote(r.errors.length ? null : "Saved.");
+  });
   const pub = () => start(async () => {
-    const n = names();
+    const n = names(), sent = p;
     const r = await publishAction(id, renameSteps(p, n));
     setErrors(r.errors);
     if (!r.version) return;
     // Keep the ids that went live. Publishing the placeholders next time would start every learner again.
+    setDirty(latest.current !== sent);
     setP((cur) => renameSteps(cur, n)); setPublished(true);
-    setDirty(false); setNote(`Published v${r.version}. Learners get it on their next run.`);
+    setNote(`Published v${r.version}. Learners get it on their next run.`);
   });
 
   return (
@@ -155,13 +186,14 @@ export function Editor({ id, initial, initialErrors, systems, status, version }:
         <h1 style={{ margin: 0 }}>{p.title || "Untitled coach"}</h1>
         <span className={`pill ${status === "published" ? "live" : ""}`}>{status === "published" ? `Live v${version}` : "Draft"}</span>
       </div>
-      <div className="row" style={{ position: "sticky", top: 0, background: "var(--surface)", padding: "10px 0", zIndex: 1 }}>
+      <div className="row bar">
         <button onClick={save} disabled={pending}>{pending ? "Working…" : dirty ? "Save draft" : "Saved"}</button>
         <button className="primary" onClick={pub} disabled={pending || advanced} title={advanced ? "Apply your changes or go back to the editor first." : undefined}>Publish</button>
         <button disabled={pending} onClick={() => { setAdvanced(!advanced); setRaw(JSON.stringify(p, null, 2)); }}>{advanced ? "Back to editor" : "Advanced (JSON)"}</button>
       </div>
-      {note && <p className="ok" role="status">{note}</p>}
-      {errors.length > 0 && <div className="error" role="alert"><strong>Fix these before publishing:</strong><ul>{errors.map((e) => <li key={e}>{e}</li>)}</ul></div>}
+      <div role="status">{note && <p className="ok">{note}</p>}</div>
+      <p className="sr" role="status">{said}</p>
+      <div role="alert">{errors.length > 0 && <div className="error"><strong>Fix these before publishing:</strong><ul>{errors.map((e) => <li key={e}>{e}</li>)}</ul></div>}</div>
 
       {advanced ? (
         <div className="card">
@@ -180,27 +212,27 @@ export function Editor({ id, initial, initialErrors, systems, status, version }:
               <div><label htmlFor="mins">Minutes it takes</label><input id="mins" type="number" min={1} max={600} value={p.estimatedMinutes ?? ""} onChange={(e) => change({ ...p, estimatedMinutes: e.target.value ? Number(e.target.value) : undefined } as Process)} /></div>
               <div><label htmlFor="start">Starts on page (URL path, optional)</label><input id="start" value={p.startUrl ?? ""} onChange={(e) => change({ ...p, startUrl: e.target.value || undefined } as Process)} /></div>
             </div>
-            <label>Runs on</label>
+            <div role="group" aria-labelledby="runs-on"><span className="label" id="runs-on">Runs on</span>
             {systems.map((s) => (
               <label key={s} className="row" style={{ fontWeight: 400 }}>
                 <input type="checkbox" checked={p.systems.includes(s)} onChange={(e) => change({ ...p, systems: e.target.checked ? [...p.systems, s] : p.systems.filter((x) => x !== s) })} /> {s}
               </label>
-            ))}
+            ))}</div>
             {p.systems.filter((s) => !systems.includes(s)).map((s) => <p key={s} className="warn">{s} isn't an approved system for your company.</p>)}
           </div>
 
-          <h2>Steps</h2>
-          {p.steps.map((s, i) => <StepCard key={`${i}-${s.id}`} step={s} i={i} n={p.steps.length} update={(x) => updateStep(i, x)} move={(d) => move(i, d)} remove={() => change({ ...p, steps: p.steps.filter((_, j) => j !== i) })} />)}
+          <h2 id="steps" tabIndex={-1}>Steps</h2>
+          {p.steps.map((s, i) => <StepCard key={s.id} step={s} i={i} n={p.steps.length} update={(x) => updateStep(i, x)} move={(d) => move(i, d)} remove={() => remove(i)} />)}
           <button onClick={addStep}>+ Add a step</button>
 
           <h2>Rules and tips</h2>
           {callouts.map((c, i) => (
-            <div key={c.id} className="card grid2">
+            <div key={c.id} className="card grid2" role="group" aria-label={`Rule or tip ${i + 1}`}>
               <div><label htmlFor={`c${i}k`}>Kind</label><select id={`c${i}k`} value={c.kind} onChange={(e) => setCallouts(callouts.map((x, j) => (j === i ? { ...x, kind: e.target.value as Callout["kind"] } : x)))}><option value="rule">Rule</option><option value="tip">Tip</option><option value="warning">Warning</option></select></div>
               <div><label htmlFor={`c${i}s`}>Show on step</label><select id={`c${i}s`} value={c.when.step ?? ""} onChange={(e) => setCallouts(callouts.map((x, j) => (j === i ? { ...x, when: { step: e.target.value } } : x)))}>{p.steps.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</select></div>
               <div><label htmlFor={`c${i}t`}>Text</label><input id={`c${i}t`} value={c.say} onChange={(e) => setCallouts(callouts.map((x, j) => (j === i ? { ...x, say: e.target.value } : x)))} /></div>
               <div><label htmlFor={`c${i}r`}>Source (policy, job aid)</label><input id={`c${i}r`} value={c.source ?? ""} onChange={(e) => setCallouts(callouts.map((x, j) => (j === i ? { ...x, source: e.target.value || undefined } : x)))} /></div>
-              <div><button className="danger" onClick={() => setCallouts(callouts.filter((_, j) => j !== i))}>Remove</button></div>
+              <div><button className="danger" aria-label={`Remove rule or tip ${i + 1}`} onClick={() => setCallouts(callouts.filter((_, j) => j !== i))}>Remove</button></div>
             </div>
           ))}
           <button onClick={() => setCallouts([...callouts, { id: `rule-${Date.now().toString(36)}`, kind: "rule", say: "", when: { step: p.steps[0]?.id ?? "" } }])}>+ Add a rule or tip</button>

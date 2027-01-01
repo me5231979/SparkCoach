@@ -1,6 +1,6 @@
 import type { Process } from "@spark/core";
 import { describe, expect, it } from "vitest";
-import { renameSteps, titleIds } from "./step-ids.ts";
+import { newStepId, renameSteps, titleIds } from "./step-ids.ts";
 
 const step = (id: string, title: string) => ({ id, type: "checkpoint" as const, title, instruction: "Do it.", confirm: "Done" });
 const p: Process = {
@@ -17,6 +17,14 @@ describe("step ids", () => {
     expect(out.steps.map((s) => s.id)).toEqual(["open-the-record", "save-it", "save-it-2", "tell-them"]);
     expect(out.callouts![0]!.when.step).toBe("save-it");
     expect(out.reminders![0]!.afterStep).toBe("save-it-2");
+  });
+
+  it("a new step never gets the id of one that was deleted", () => {
+    const first = newStepId(p, 1000), grown = { ...p, steps: [...p.steps, step(first, "New step")] };
+    const next = newStepId({ ...grown, steps: grown.steps.filter((s) => s.id !== first) }, 2000);
+    expect(next).not.toBe(first);
+    expect(newStepId(grown, 1000)).not.toBe(first); // two in the same moment
+    expect(titleIds({ ...p, steps: [step(first, "Ask for approval")] }).get(first)).toBe("ask-for-approval"); // still a placeholder until published
   });
 
   it("ids that went live stay put when the author retitles a step and publishes again", () => {

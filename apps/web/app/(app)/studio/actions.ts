@@ -67,8 +67,10 @@ export async function publishAction(id: string, draft: Process): Promise<{ error
 export async function restoreAction(form: FormData) {
   const c = await requireCtx("author");
   const id = String(form.get("id"));
-  await restoreVersion(c.org.id, c.user.id, id, Number(form.get("version")));
-  redirect(`/studio/${id}`);
+  const version = Number(form.get("version"));
+  const r = await restoreVersion(c.org.id, c.user.id, id, version);
+  // The address changes each time, so the editor starts again with the loaded version and doesn't keep the old one.
+  redirect("error" in r ? `/studio/${id}` : `/studio/${id}?loaded=${version}-${Date.now().toString(36)}`);
 }
 
 export async function archiveAction(form: FormData) {

@@ -17,6 +17,16 @@ export function titleIds(p: Process): Map<string, string> {
   return names;
 }
 
+/**
+ * An id for a new step. It is never one that was used before, even by a step that has since been deleted: learners'
+ * progress is kept under the id, and a new step must not take over an old one's.
+ */
+export function newStepId(p: Process, now = Date.now()): string {
+  let n = now;
+  while (p.steps.some((s) => s.id === `step-${n}`)) n += 1;
+  return `step-${n}`;
+}
+
 /** Rename steps and every reference to them. */
 export function renameSteps(p: Process, names: Map<string, string>): Process {
   if (!names.size) return p;
