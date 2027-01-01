@@ -16,10 +16,11 @@ export async function GET(req: Request) {
     if (!user0) return Response.redirect(new URL(`/login?next=${encodeURIComponent("/connect")}`, req.url), 303);
     const code = await createExtCode(user0);
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-    return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign-in code</title>
-<body style="font:15px system-ui;max-width:520px;margin:64px auto;padding:0 16px"><h1>Your sign-in code</h1>
-<p>Paste this into the extension under <b>Have a sign-in code?</b> It works once, for 2 minutes.</p>
-<input id="code" readonly value="${esc(code)}" style="width:100%;padding:10px;font:14px monospace" onclick="this.select()"></body>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your sign-in code · Spark</title></head>
+<body style="font:15px/1.5 system-ui;color:#14161c;max-width:520px;margin:64px auto;padding:0 16px"><main><h1>Your sign-in code</h1>
+<p>Paste this into the extension under <b>Have a sign-in code?</b> It works once, for 2 minutes. If it runs out, <a href="/connect" style="color:#3b5bdb">get a new code</a>.</p>
+<label for="code" style="font-weight:600;font-size:13px">Sign-in code</label>
+<input id="code" readonly value="${esc(code)}" style="box-sizing:border-box;width:100%;padding:10px;margin-top:4px;border:1px solid #7d8292;border-radius:8px;font:14px monospace" onclick="this.select()"></main></body></html>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
   }
   const m = redirectUri.match(/^https:\/\/([a-p]{32})\.chromiumapp\.org\/$/);
   if (!m || !allowed(m[1]!)) return new Response("This isn't the current Spark extension. Ask your Spark admin for the latest copy.", { status: 400 });

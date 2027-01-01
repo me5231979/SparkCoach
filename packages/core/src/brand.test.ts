@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandPrompt, checkBrandDoc, checkBranding, contrast, darkAccent, themeOf } from "./brand.ts";
+import { accentText, brandPrompt, checkBrandDoc, checkBranding, contrast, darkAccent, themeOf } from "./brand.ts";
 
 describe("branding", () => {
   it("accepts readable colors and derives text on accent", () => {
@@ -23,6 +23,14 @@ describe("branding", () => {
   it("lightens an accent for dark mode only as far as it needs", () => {
     expect(darkAccent("#8ea4ff")).toBe("#8ea4ff"); // already reads on dark
     for (const a of ["#000000", "#0b6e4f", "#3b5bdb"]) expect(contrast(darkAccent(a), "#1a1d24")).toBeGreaterThanOrEqual(5);
+  });
+  it("rejects a background that small text can't be read on", () => {
+    expect(checkBranding({ surface: "#c9c9c9" }).ok).toBe(false); // dark text reads, grey and green text doesn't
+    expect(checkBranding({ surface: "#eef2ff" }).ok).toBe(true);
+  });
+  it("darkens an accent for links only as far as it needs", () => {
+    expect(accentText("#3b5bdb", "#f7f7f9")).toBe("#3b5bdb"); // already reads
+    for (const a of ["#d9730d", "#0b9e6f", "#ff5a0f"]) for (const on of ["#f7f7f9", "#ffffff"]) expect(contrast(accentText(a, "#f7f7f9"), on)).toBeGreaterThanOrEqual(4.5);
   });
   it("contrast math matches WCAG", () => {
     expect(contrast("#ffffff", "#000000")).toBeCloseTo(21, 0);

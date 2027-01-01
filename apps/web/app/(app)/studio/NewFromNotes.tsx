@@ -123,21 +123,21 @@ export function NewFromNotes({ systems, orgId, userId }: { systems: string[]; or
       {(err || state?.error) && <p className="error" role="alert">{err ?? state?.error}</p>}
       <div className="grid2">
         <div><label htmlFor="title">Process name (optional)</label><input id="title" name="title" placeholder="e.g. Approve a supplier invoice" /></div>
-        <div>
-          <label>Runs on</label>
+        <div role="group" aria-labelledby="runs-on">
+          <span className="label" id="runs-on">Runs on</span>
           {systems.length ? systems.map((s) => <label key={s} className="row" style={{ fontWeight: 400 }}><input type="checkbox" name="systems" value={s} defaultChecked /> {s}</label>)
             : <p className="warn">No approved systems yet. An admin adds them under <a href="/settings">Settings</a>.</p>}
         </div>
       </div>
 
-      <label>Files</label>
-      <div
+      <span className="label" id="files">Files</span>
+      <div role="group" aria-labelledby="files"
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); add(e.dataTransfer.files); }}
-        style={{ border: `2px dashed ${drag ? "var(--accent)" : "var(--line)"}`, borderRadius: 10, padding: 16, textAlign: "center", background: drag ? "var(--surface)" : "transparent" }}>
+        style={{ border: `2px dashed ${drag ? "var(--accent)" : "var(--edge)"}`, borderRadius: 10, padding: 16, textAlign: "center", background: drag ? "var(--surface)" : "transparent" }}>
         <p style={{ margin: "0 0 8px" }}>Drop files here, or</p>
-        <label className="btn" style={{ margin: 0, fontWeight: 400 }}>Choose files
-          <input type="file" multiple accept={ACCEPT} hidden onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
+        <label className="btn file" style={{ margin: 0, fontWeight: 400 }}>Choose files
+          <input type="file" multiple accept={ACCEPT} onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
         </label>
         <p className="muted" style={{ margin: "8px 0 0" }}>PDF, Word, PowerPoint, screenshots (PNG/JPG), screen recordings (MP4/MOV/WebM), .md, .txt, captions (.vtt/.srt). Up to 30 MB each.
           Videos: Spark takes still frames in your browser and never uploads the video; add its captions file for the narration.</p>
@@ -146,7 +146,7 @@ export function NewFromNotes({ systems, orgId, userId }: { systems: string[]; or
         <ul style={{ listStyle: "none", padding: 0 }}>
           {items.map((it) => (
             <li key={it.id} className="row" style={{ justifyContent: "space-between", borderBottom: "1px solid var(--line)", padding: "6px 0" }}>
-              <span>{it.kind === "video" ? "🎬" : it.kind === "text" ? "📝" : "📄"} {it.name}</span>
+              <span><span aria-hidden>{it.kind === "video" ? "🎬" : it.kind === "text" ? "📝" : "📄"}</span> {it.name}</span>
               <span className="row"><span className="muted">{it.status}</span>{!working && <button type="button" aria-label={`Remove ${it.name}`} onClick={() => setItems(items.filter((x) => x.id !== it.id))}>✕</button>}</span>
             </li>
           ))}
@@ -155,6 +155,7 @@ export function NewFromNotes({ systems, orgId, userId }: { systems: string[]; or
 
       <label htmlFor="notes">Notes (optional if you added files)</label>
       <textarea id="notes" name="notes" rows={6} placeholder="Anything else the AI should know: who does this, rules to follow, common mistakes…" />
+      <p className="sr" role="status">{busy ? "Preparing files" : pending ? "Drafting. This takes a minute or two." : items.length ? `${items.length} file${items.length === 1 ? "" : "s"} added` : ""}</p>
       <p><button className="primary" disabled={working || !systems.length}>{busy ? "Preparing files…" : pending ? "Drafting… (a minute or two)" : "Draft the coach"}</button></p>
     </form>
   );

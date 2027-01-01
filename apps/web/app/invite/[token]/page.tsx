@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { acceptInvite, createSession, inviteInfo } from "@spark/db";
 import { setSessionCookie } from "../../../lib/session";
 
+export const metadata = { title: "Join" };
 export const dynamic = "force-dynamic";
 
 async function accept(form: FormData) {
@@ -27,8 +28,8 @@ export default async function Invite({ params, searchParams }: { params: Promise
         <input type="hidden" name="token" value={token} />
         <p className="muted">Signing up as <strong>{info.email}</strong></p>
         <label htmlFor="name">Your name</label><input id="name" name="name" required autoComplete="name" />
-        <label htmlFor="password">Choose a password</label><input id="password" name="password" type="password" required minLength={10} autoComplete="new-password" />
-        <p className="muted">At least 10 characters.</p>
+        <label htmlFor="password">Choose a password</label><input id="password" name="password" type="password" required minLength={10} autoComplete="new-password" aria-describedby="length" />
+        <p className="muted" id="length">At least 10 characters.</p>
         <button className="primary">Join</button>
       </form>
     </main>

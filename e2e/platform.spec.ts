@@ -60,7 +60,7 @@ test("make → deploy → run → insight, white-labelled, with nothing personal
   await web.getByRole("button", { name: "Write one here" }).click();
   await web.getByLabel("Markdown").fill("# Voice\n- Warm and brief.\n- Say \"record\", never \"entry\".");
   await web.getByRole("button", { name: "Save file" }).click();
-  await expect(web.getByRole("cell", { name: "voice.md" })).toBeVisible();
+  await expect(web.getByRole("cell", { name: "voice.md", exact: true })).toBeVisible();
   await expect(web.locator(".brand")).toContainText("Acme Coach"); // Studio itself is white-labelled
   // No AI key yet: AI features say so in plain words (the customer brings their own key).
   await expect(web.getByText("Anthropic API key")).toBeVisible();

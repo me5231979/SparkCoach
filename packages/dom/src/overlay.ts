@@ -1,13 +1,14 @@
 // Spotlight (dimmed page with a cut-out and a pulsing ring) plus a small callout bubble ("Click Save").
 // Rendered in a closed shadow root so page styles and scripts cannot touch it. Never blocks clicks on the page.
+// The ring is two lines, the accent and a white one, so it shows on light and dark pages and on any brand color.
 // Neutral tokens until the Spark brand is set.
 const CSS_TEXT = `
 :host { all: initial; }
 .ring { position: fixed; z-index: 2147483646; pointer-events: none; border-radius: 10px; opacity: 0;
-  border: 2px solid var(--spark-accent, #3b5bdb); box-shadow: 0 0 0 3px rgba(59,91,219,.35), 0 6px 22px rgba(0,0,0,.18);
+  border: 2px solid var(--spark-accent, #3b5bdb); box-shadow: 0 0 0 2px #fff, 0 0 0 5px rgba(59,91,219,.35), 0 6px 22px rgba(0,0,0,.18);
   transition: top .18s ease, left .18s ease, width .18s ease, height .18s ease, opacity .18s ease, box-shadow .18s ease; }
 .ring.on { opacity: 1; }
-.ring.spot { box-shadow: 0 0 0 4px rgba(59,91,219,.55), 0 0 0 9999px rgba(15,18,30,.45); animation: pulse 1.4s ease-in-out 3; }
+.ring.spot { box-shadow: 0 0 0 2px #fff, 0 0 0 5px rgba(59,91,219,.55), 0 0 0 9999px rgba(15,18,30,.45); animation: pulse 1.4s ease-in-out 3; }
 .tip { position: fixed; z-index: 2147483647; pointer-events: none; opacity: 0; max-width: 280px;
   background: #11131a; color: #fff; border-radius: 8px; padding: 7px 11px 8px;
   font: 500 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.28);
@@ -61,9 +62,9 @@ export class Overlay {
     this.tip.replaceChildren(b, this.doc.createTextNode(text));
     const wasSpot = this.ring.classList.contains("spot");
     this.ring.classList.toggle("spot", spotlight);
-    if (spotlight && (!wasSpot || changed) && typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "center", behavior: "smooth" });
+    if (spotlight && (!wasSpot || changed) && typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "center", behavior: this.doc.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    this.ring.classList.add("on");
     this.place();
-    this.ring.classList.add("on"); this.tip.classList.add("on");
     this.host!.setAttribute("data-on", "true");
     if (this.timer === undefined) this.timer = this.doc.defaultView!.setInterval(this.onMove, 250);
   }
@@ -97,5 +98,11 @@ export class Overlay {
     const top = below ? r.bottom + pad + 10 : Math.max(8, r.top - pad - 10 - tipH);
     const left = Math.min(Math.max(8, r.left - pad), Math.max(8, win.innerWidth - tipW - 8));
     Object.assign(this.tip.style, { top: `${top}px`, left: `${left}px` });
+    // Someone moving through the page with the keyboard must be able to see where they are: step aside if the bubble
+    // is over the field or button they are on. Only positions are looked at.
+    const at = this.doc.activeElement;
+    const f = at && at !== this.doc.body && !t.contains(at) && !at.contains(t) ? at.getBoundingClientRect() : null;
+    const over = !!f && f.width > 0 && f.left < left + tipW && f.right > left && f.top < top + tipH && f.bottom > top;
+    this.tip.classList.toggle("on", !over); this.ring.classList.add("on");
   }
 }

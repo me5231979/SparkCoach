@@ -1,7 +1,7 @@
 // Side panel. Reads the run and levels from storage and sends intents to the worker. All text is plain,
 // second person, one instruction at a time. Content is rendered as text only (never as HTML).
 import { LEVELS, meterLabel, partState, stepsFor, type Level, type Levels, type Process, type ScreenStep, type Step } from "@spark/core";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { fromCache, patternFor, PLATFORM, themeFrom, type ContentCache } from "../lib/content.ts";
 import { send } from "../lib/messages.ts";
 import { runIndependence, type Run } from "../lib/run.ts";
@@ -33,14 +33,26 @@ export function App() {
   useEffect(() => {
     const r = document.documentElement.style;
     for (const [k, v] of Object.entries(themeVars(theme))) r.setProperty(k, v);
-    document.title = theme.displayName;
   }, [theme.accent, theme.accentInk, theme.surface, theme.displayName]);
+  const step = run && process && run.status === "active" ? process.steps.find((s) => s.id === run.stepIds[run.index]) : undefined;
+  const where = step ? `Step ${run!.index + 1} of ${run!.stepIds.length}: ${step.title}` : run?.status === "complete" && process ? `Done: ${process.title}` : "";
+  useEffect(() => { document.title = where ? `${where} · ${theme.displayName}` : theme.displayName; }, [where, theme.displayName]);
+  // The button that was just pressed is often gone once the panel moves on. Carry on from the new heading, and only
+  // when the keyboard was here: someone working in the page is never pulled away from it.
+  const shown = useRef("");
+  const view = `${run?.runId ?? ""}:${run?.status ?? ""}:${run?.index ?? ""}:${run?.phase ?? ""}:${run?.qi ?? ""}:${session ? "in" : "out"}`;
+  useEffect(() => {
+    if (shown.current && shown.current !== view && document.hasFocus() && (!document.activeElement || document.activeElement === document.body)) (document.querySelector<HTMLElement>("main h2[tabindex]") ?? document.querySelector<HTMLElement>("h1"))?.focus();
+    shown.current = view;
+  }, [view]);
   useEffect(() => { if (PLATFORM && session) void send({ t: "sync" } as never); }, [session?.token]);
   return (
     <div className="app">
       <header className="top">
-        {theme.logo ? <img src={theme.logo} alt="" className="logo" /> : <span className="mark" aria-hidden>✦</span>} {theme.displayName}
+        {theme.logo ? <img src={theme.logo} alt="" className="logo" /> : <span className="mark" aria-hidden>✦</span>} <h1 tabIndex={-1}>{theme.displayName}</h1>
       </header>
+      {/* The coach moves on by itself when the page shows a step is done, so say where we are now. */}
+      <p className="sr" role="status">{where}</p>
       {PLATFORM && !session ? <SignIn status={status} />
         : run && process && run.status === "active" ? <Coach run={run} process={process} />
         : run && process && run.status === "complete" ? <Recap run={run} process={process} />
@@ -111,17 +123,19 @@ function Ask({ name }: { name: string }) {
     setLog((l) => [...l, { role: "assistant", text: r?.error ?? r?.text ?? "I couldn't answer that.", sources: r?.sources ?? [] }]);
     setBusy(false);
   };
-  if (!open) return <button className="ask-fab primary" onClick={() => setOpen(true)}>Ask {name}</button>;
+  const box = useRef<HTMLInputElement>(null), opener = useRef<HTMLButtonElement>(null), was = useRef(false);
+  useEffect(() => { if (open) box.current?.focus(); else if (was.current) opener.current?.focus(); was.current = open; }, [open]);
+  if (!open) return <button ref={opener} className="ask-fab primary" onClick={() => setOpen(true)}>Ask {name}</button>;
   return (
-    <section className="ask" aria-label={`Ask ${name}`}>
+    <section className="ask" aria-label={`Ask ${name}`} onKeyDown={(e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); }}>
       <div className="row" style={{ justifyContent: "space-between" }}><b>Ask {name}</b><button className="ghost" onClick={() => setOpen(false)} aria-label="Close">✕</button></div>
       <div className="ask-log" aria-live="polite">
         {log.length === 0 && <p className="facts">Ask about any of your company's processes. Answers come only from your company's coaches.</p>}
-        {log.map((m, i) => <p key={i} className={m.role}>{m.text}{m.sources?.length ? <span className="source"> Source: {m.sources.join(", ")}</span> : null}</p>)}
+        {log.map((m, i) => <p key={i} className={m.role}><span className="sr">{m.role === "user" ? "You: " : `${name}: `}</span>{m.text}{m.sources?.length ? <span className="source"> Source: {m.sources.join(", ")}</span> : null}</p>)}
         {busy && <p className="facts">Thinking…</p>}
       </div>
       <form className="row" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a question" aria-label="Your question" style={{ flex: 1 }} />
+        <input ref={box} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type a question" aria-label="Your question" style={{ flex: 1 }} />
         <button className="primary" disabled={busy}>Ask</button>
       </form>
     </section>
@@ -153,6 +167,7 @@ function List({ levels, all }: { levels: Levels; all: Process[] }) {
         <span className="sr">Find a process</span>
         <input type="search" placeholder="Find a process" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
+      <p className="sr" role="status">{q.trim() ? `${shown.length} found` : ""}</p>
       {!all.length && <p className="muted">No coaches published for you yet. Check back soon.</p>}
       {all.length > 0 && !shown.length && <p className="muted">No process matches that. Try other words.</p>}
       <ul className="cards">
@@ -199,9 +214,9 @@ function Coach({ run, process }: { run: Run; process: Process }) {
   return (
     <main className="coach">
       <p className="progress">Step {run.index + 1} of {total} · {process.title}</p>
-      <h2 className="step-title"><span aria-hidden className="kind">{KIND[step.type].icon}</span> {step.title}</h2>
+      <h2 className="step-title" tabIndex={-1}><span aria-hidden className="kind">{KIND[step.type].icon}</span> {step.title}</h2>
       {run.level && <Meter level={run.level} />}
-      {run.lastNote && run.index > 0 && <p className="note" role="status">{run.lastNote}</p>}
+      <div role="status">{run.lastNote && run.index > 0 && <p className="note">{run.lastNote}</p>}</div>
 
       {step.type === "screen" ? <ScreenStepView run={run} step={step} /> : <OffScreen step={step} />}
 
@@ -211,7 +226,7 @@ function Coach({ run, process }: { run: Run; process: Process }) {
           {c.source && <span className="source"> Source: {c.source}</span>}
         </aside>
       ))}
-      {run.feed.map((f, i) => <p key={i} className={`feed ${f.kind}`} role="status">{f.say}</p>)}
+      <div role="status">{run.feed.map((f, i) => <p key={i} className={`feed ${f.kind}`}>{f.say}</p>)}</div>
 
       <footer className="actions">
         {step.type === "screen" && run.level && run.level < 4 && <button onClick={() => void send({ t: "lessHelp" })}>Less help</button>}
@@ -223,8 +238,11 @@ function Coach({ run, process }: { run: Run; process: Process }) {
 
 function Questions({ run }: { run: Run }) {
   const q = run.questions[run.qi];
-  if (!q) return null;
   const answered = run.picked !== undefined;
+  const on = useRef<HTMLButtonElement>(null);
+  // The answers switch off once one is picked, so the keyboard goes to what comes next.
+  useEffect(() => { if (answered && document.hasFocus()) on.current?.focus(); }, [answered, run.qi]);
+  if (!q) return null;
   const right = answered && run.picked === q.answer;
   return (
     <section className="question" aria-live="polite">
@@ -233,13 +251,13 @@ function Questions({ run }: { run: Run }) {
         {q.options.map((o, i) => (
           <button key={i} disabled={answered}
             className={answered ? (i === q.answer ? "right" : i === run.picked ? "wrong" : "") : ""}
-            onClick={() => void send({ t: "pick", n: i })}>{o}</button>
+            onClick={() => void send({ t: "pick", n: i })}>{answered && i === q.answer ? <><span aria-hidden>✓ </span><span className="sr">Right answer: </span></> : answered && i === run.picked ? <><span aria-hidden>✕ </span><span className="sr">Your answer: </span></> : null}{o}</button>
         ))}
       </div>
       {answered && (
         <>
           <p className={right ? "good" : "bad"}>{right ? "Right. " : "Not quite. "}{q.why}</p>
-          <button className="primary" onClick={() => void send({ t: "next" })}>Continue</button>
+          <button ref={on} className="primary" onClick={() => void send({ t: "next" })}>Continue</button>
         </>
       )}
     </section>
@@ -263,7 +281,7 @@ function ScreenStepView({ run, step }: { run: Run; step: ScreenStep }) {
       ) : (
         <p className="instruction">Your turn: {step.title}</p>
       )}
-      {missing && <p className="warn" role="status">I can't find this on the page you're on. Go back to the page where you left off.</p>}
+      <div role="status">{missing && <p className="warn">I can't find this on the page you're on. Go back to the page where you left off.</p>}</div>
       <div className="row">
         {run.level === 3 && !run.askedHelp && <button onClick={() => void send({ t: "askHelp" })}>Show me</button>}
         {!step.check && <button className="primary" onClick={() => void send({ t: "confirm" })}>I did it</button>}
@@ -306,7 +324,7 @@ function Recap({ run, process }: { run: Run; process: Process }) {
   const skipped = screens.filter((r) => r.outcome === "skipped").length;
   return (
     <main className="recap">
-      <h2>Done: {process.title}</h2>
+      <h2 tabIndex={-1}>Done: {process.title}</h2>
       <p>{process.recap.summary}</p>
       <p className="facts">{right} of {screens.length} on-screen steps right first time{skipped ? ` · ${skipped} skipped` : ""} · independence {runIndependence(run)}%</p>
       {process.recap.nextSteps?.length ? <><h3>Next</h3><ul>{process.recap.nextSteps.map((n) => <li key={n}>{n}</li>)}</ul></> : null}

@@ -40,6 +40,19 @@ export function darkAccent(accent: string): string {
   return "#ffffff";
 }
 
+/** The accent as text or a link: the same color, darker only if it has to be to read on the page and on white cards. */
+export function accentText(accent: string, surface: string): string {
+  const rgb = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16));
+  for (let black = 0; black < 1; black += 0.05) {
+    const hex = "#" + rgb.map((c) => Math.round(c * (1 - black)).toString(16).padStart(2, "0")).join("");
+    if (contrast(hex, surface) >= 4.5 && contrast(hex, "#ffffff") >= 4.5) return hex;
+  }
+  return "#14161c";
+}
+
+/** Small text colors the panel and Studio put on the page background: muted, good, bad and warning. */
+export const TEXT_ON_SURFACE = ["#5d6170", "#1e7a46", "#b4232c", "#8a5a00"];
+
 const LOGO = /^data:image\/(png|svg\+xml|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
 export const MAX_LOGO_BYTES = 200 * 1024;
 
@@ -66,7 +79,7 @@ export function checkBranding(b: Branding): { ok: true; branding: Branding } | {
   const t = themeOf(out);
   if (out.accent && contrast(t.accent, t.accentInk) < 4.5) errors.push(`Text on the accent color is hard to read (contrast ${contrast(t.accent, t.accentInk).toFixed(1)}:1, needs 4.5:1). Pick a darker accent or set the text color.`);
   if (out.accent && contrast(t.accent, t.surface) < 3) errors.push(`The accent color doesn't stand out from the background (contrast ${contrast(t.accent, t.surface).toFixed(1)}:1, needs 3:1).`);
-  if (out.surface && contrast(t.ink, t.surface) < 7) errors.push("The background is too dark for body text. Use a light tint.");
+  if (out.surface && (contrast(t.ink, t.surface) < 7 || TEXT_ON_SURFACE.some((c) => contrast(c, t.surface) < 4.5))) errors.push("The background is too dark for body text. Use a light tint.");
   return errors.length ? { ok: false, errors } : { ok: true, branding: out };
 }
 

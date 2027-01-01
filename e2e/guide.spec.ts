@@ -27,7 +27,7 @@ test("runs the demo process at Guide level with the spotlight and automatic dete
   await panel.goto(`chrome-extension://${extId}/panel.html`);
   await expect(panel.getByRole("heading", { name: "Change a record's owner" })).toBeVisible();
   await panel.getByRole("button", { name: "Start the coach" }).click();
-  await expect(panel.getByText("Step 1 of 7")).toBeVisible();
+  await expect(panel.locator(".progress")).toContainText("Step 1 of 7");
   await expect(panel.getByText("Guide", { exact: true })).toBeVisible();
 
   // Spotlight on the first target: the first View button in the Records section.

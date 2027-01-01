@@ -5,6 +5,8 @@ import { requireCtx } from "../../../lib/session";
 import { invite, saveDomains } from "./actions";
 import { BrandKit } from "./BrandKit";
 
+export const metadata = { title: "Settings" };
+
 export default async function Settings({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; invite?: string; for?: string }> }) {
   const c = await requireCtx("admin");
   const sp = await searchParams;
@@ -39,20 +41,20 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <form action={invite} className="card">
         <div className="grid2">
           <div><label htmlFor="email">Email</label><input id="email" name="email" type="email" required /></div>
-          <div><label>Roles</label>
+          <div role="group" aria-labelledby="roles"><span className="label" id="roles">Roles</span>
             <div className="row">{[["author", "Author (makes coaches)"], ["manager", "Manager (sees Insight)"], ["admin", "Admin"]].map(([v, l]) => (
               <label key={v} className="row" style={{ fontWeight: 400, margin: 0 }}><input type="checkbox" name="roles" value={v} /> {l}</label>))}</div>
             <p className="muted">Everyone is a learner.</p></div>
         </div>
         <button className="primary">Create invite link</button>
       </form>
-      <table>
+      <div className="scroll" role="region" aria-label="People" tabIndex={0}><table>
         <thead><tr><th>Name</th><th>Email</th><th>Roles</th></tr></thead>
         <tbody>
           {people.map((p) => <tr key={p.id}><td>{p.name}</td><td>{p.email}</td><td className="muted">{p.roles.join(", ")}</td></tr>)}
           {invites.map((i) => <tr key={i.email}><td className="muted">Invited</td><td>{i.email}</td><td className="muted">{i.roles.join(", ")}</td></tr>)}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }

@@ -10,6 +10,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <ThemeStyle branding={c.org.branding} />
+      <a className="skip btn" href="#main">Skip to the page</a>
       <header className="top">
         <div className="wrap">
           <BrandMark branding={c.org.branding} />
@@ -25,7 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <form action="/logout" method="post"><button>Sign out</button></form>
         </div>
       </header>
-      <main className="wrap">{children}</main>
+      <main id="main" tabIndex={-1} className="wrap">{children}</main>
     </>
   );
 }

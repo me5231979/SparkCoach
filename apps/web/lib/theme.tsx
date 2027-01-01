@@ -1,9 +1,9 @@
 // White label: the org's brand applied as CSS variables. Colors were validated (WCAG contrast) when saved.
-import { themeOf, type Branding } from "@spark/core";
+import { accentText, themeOf, type Branding } from "@spark/core";
 
 export function ThemeStyle({ branding }: { branding: Branding | undefined }) {
   const t = themeOf(branding);
-  const css = `:root{--accent:${t.accent};--accent-ink:${t.accentInk};--surface:${t.surface}}`;
+  const css = `:root{--accent:${t.accent};--accent-ink:${t.accentInk};--accent-text:${accentText(t.accent, t.surface)};--surface:${t.surface}}`;
   return <style dangerouslySetInnerHTML={{ __html: css }} />;
 }
 

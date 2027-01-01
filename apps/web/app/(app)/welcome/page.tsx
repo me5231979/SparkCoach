@@ -1,6 +1,8 @@
 import { themeOf } from "@spark/core";
 import { requireCtx } from "../../../lib/session";
 
+export const metadata = { title: "Get the extension" };
+
 export default async function Welcome({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const c = await requireCtx();
   const { error } = await searchParams;

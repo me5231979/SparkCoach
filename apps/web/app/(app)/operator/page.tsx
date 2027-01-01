@@ -3,6 +3,8 @@ import { listOrgs } from "@spark/db";
 import { requireCtx } from "../../../lib/session";
 import { addCustomer, openOrg, savePlan } from "./actions";
 
+export const metadata = { title: "Customers" };
+
 export default async function Operator({ searchParams }: { searchParams: Promise<{ error?: string; invite?: string; for?: string }> }) {
   await requireCtx("operator");
   const { error, invite, for: who } = await searchParams;
@@ -28,8 +30,8 @@ export default async function Operator({ searchParams }: { searchParams: Promise
         </div>
         <p><button className="primary">Add customer</button></p>
       </form>
-      <table>
-        <thead><tr><th>Company</th><th>Systems</th><th>AI</th><th>Plan and add-ons</th><th></th></tr></thead>
+      <div className="scroll"><table>
+        <thead><tr><th>Company</th><th>Systems</th><th>AI</th><th>Plan and add-ons</th><th><span className="sr">Open</span></th></tr></thead>
         <tbody>
           {orgs.map((o) => (
             <tr key={o.id}>
@@ -37,22 +39,22 @@ export default async function Operator({ searchParams }: { searchParams: Promise
               <td className="muted">{o.approvedDomains.join(", ") || "None yet"}</td>
               <td className="muted">{o.aiKeyHint ? "Own key" : o.features.managedAi ? "Managed AI" : "No key"}</td>
               <td>{!o.isOperator && (
-                <form action={savePlan} className="row">
+                <form action={savePlan} className="row" style={{ minWidth: 240 }}>
                   <input type="hidden" name="orgId" value={o.id} />
-                  <select name="plan" defaultValue={o.plan} aria-label="Plan" style={{ width: "auto" }}>
+                  <select name="plan" defaultValue={o.plan} aria-label={`Plan for ${o.name}`} style={{ width: "auto" }}>
                     <option value="platform">Platform (self-serve)</option><option value="managed">Managed (we build &amp; run)</option><option value="pilot">Pilot</option>
                   </select>
                   {([["managedAi", "Managed AI"], ["reports", "Reports"], ["whiteLabel", "White label"]] as const).map(([k, l]) => (
                     <label key={k} className="row" style={{ fontWeight: 400, margin: 0 }}><input type="checkbox" name={k} defaultChecked={!!o.features[k]} /> {l}</label>
                   ))}
-                  <button>Save</button>
+                  <button aria-label={`Save ${o.name}`}>Save</button>
                 </form>
               )}</td>
-              <td>{!o.isOperator && <form action={openOrg}><input type="hidden" name="orgId" value={o.id} /><button>Open</button></form>}</td>
+              <td>{!o.isOperator && <form action={openOrg}><input type="hidden" name="orgId" value={o.id} /><button aria-label={`Open ${o.name}`}>Open</button></form>}</td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }

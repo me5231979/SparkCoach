@@ -6,6 +6,8 @@ import { NewFromNotes } from "./NewFromNotes";
 // AI drafting from long documents and many screenshots can take a few minutes.
 export const maxDuration = 300;
 
+export const metadata = { title: "Studio" };
+
 export default async function Studio({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const c = await requireCtx("author");
   const { error } = await searchParams;
@@ -14,7 +16,7 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
     <>
       <h1>Studio</h1>
       {error && <p className="error" role="alert">{error}</p>}
-      <table>
+      <div className="scroll"><table>
         <thead><tr><th>Coach</th><th>Status</th><th>Version</th><th>Updated</th></tr></thead>
         <tbody>
           {list.length ? list.map((p) => (
@@ -26,7 +28,7 @@ export default async function Studio({ searchParams }: { searchParams: Promise<{
             </tr>
           )) : <tr><td colSpan={4} className="muted">No coaches yet. Draft one from your notes below.</td></tr>}
         </tbody>
-      </table>
+      </table></div>
       <NewFromNotes systems={c.org.approvedDomains} orgId={c.org.id} userId={c.user.id} />
       <form action={createBlank} className="card row">
         <label htmlFor="blank" style={{ margin: 0 }}>Or start blank</label>

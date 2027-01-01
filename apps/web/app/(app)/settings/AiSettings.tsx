@@ -17,8 +17,8 @@ export function AiSettings({ keyHint, model, models, managed, encryption }: { ke
           <input id="ak" type="password" autoComplete="off" value={key} placeholder={keyHint ? "Leave blank to keep the current key" : "sk-ant-…"} onChange={(e) => setKey(e.target.value)} /></div>
         <div><label htmlFor="am">Model</label><select id="am" value={m} onChange={(e) => setM(e.target.value)}>{models.map((x) => <option key={x}>{x}</option>)}</select></div>
       </div>
-      {msg.error && <p className="error" role="alert">{msg.error}</p>}
-      {msg.ok && <p className="ok" role="status">{msg.ok}</p>}
+      <div role="alert">{msg.error && <p className="error">{msg.error}</p>}</div>
+      <div role="status">{msg.ok && <p className="ok">{msg.ok}</p>}</div>
       <div className="row" style={{ marginTop: 10 }}>
         <button className="primary" disabled={pending || !encryption} onClick={() => start(async () => { const r = await saveAi({ key, model: m }); setMsg(r.error ? { error: r.error } : { ok: "Saved." }); if (!r.error) setKey(""); })}>Save</button>
         <button disabled={pending} onClick={() => start(async () => { const r = await testAi(); setMsg(r.error ? { error: r.error } : { ok: "The key works." }); })}>Test</button>
