@@ -19,7 +19,7 @@ button.primary, .btn.primary { background: var(--accent); border-color: var(--ac
 button.danger { color: var(--bad); }
 button:disabled { opacity: .6; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-[tabindex="-1"]:focus { outline: none; }
+[tabindex="-1"]:focus:not(:focus-visible), main:focus { outline: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: absolute; left: 12px; top: -60px; z-index: 5; } .skip:focus { top: 8px; }
 /* A file box lies over its button, unseen, so Tab reaches it and a press opens it. */
@@ -27,7 +27,7 @@ button:disabled { opacity: .6; cursor: default; }
 /* Wide tables scroll on their own, so a narrow screen never scrolls sideways as a whole. */
 .scroll { position: relative; overflow-x: auto; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-.bar { position: sticky; top: 0; background: var(--surface); padding: 10px 0; z-index: 1; } @media (max-height: 480px) { .bar { position: static; } }
+.bar { position: sticky; top: 0; background: var(--surface); padding: 10px 0; z-index: 1; } @media (max-height: 480px), (max-width: 560px) { .bar { position: static; } } /* once its buttons wrap it is too tall to stay on top */
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
 .grid2 > *, .stats > * { min-width: 0; } select { max-width: 100%; }

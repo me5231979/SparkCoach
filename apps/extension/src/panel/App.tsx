@@ -40,10 +40,17 @@ export function App() {
   // The button that was just pressed is often gone once the panel moves on. Carry on from the new heading, and only
   // when the keyboard was here: someone working in the page is never pulled away from it.
   const shown = useRef("");
+  const [said, setSaid] = useState("");
+  const told = useRef("");
   const view = `${run?.runId ?? ""}:${run?.status ?? ""}:${run?.index ?? ""}:${run?.phase ?? ""}:${run?.qi ?? ""}:${session ? "in" : "out"}`;
   useEffect(() => {
-    if (shown.current && shown.current !== view && document.hasFocus() && (!document.activeElement || document.activeElement === document.body)) (document.querySelector<HTMLElement>("main h2[tabindex]") ?? document.querySelector<HTMLElement>("h1"))?.focus();
-    shown.current = view;
+    if (shown.current && shown.current !== view && document.hasFocus() && (!document.activeElement || document.activeElement === document.body)) {
+      const to = document.querySelector<HTMLElement>("main h2[tabindex]") ?? document.querySelector<HTMLElement>("h1");
+      to?.focus();
+      // The heading is read when the focus lands on it, so the line below only adds what the heading leaves out.
+      setSaid(to && step ? where.slice(0, where.indexOf(":")) : to && where ? "" : where);
+    } else if (where !== told.current) setSaid(where);
+    told.current = where; shown.current = view;
   }, [view]);
   useEffect(() => { if (PLATFORM && session) void send({ t: "sync" } as never); }, [session?.token]);
   return (
@@ -52,7 +59,7 @@ export function App() {
         {theme.logo ? <img src={theme.logo} alt="" className="logo" /> : <span className="mark" aria-hidden>✦</span>} <h1 tabIndex={-1}>{theme.displayName}</h1>
       </header>
       {/* The coach moves on by itself when the page shows a step is done, so say where we are now. */}
-      <p className="sr" role="status">{where}</p>
+      <p className="sr" role="status">{said}</p>
       {PLATFORM && !session ? <SignIn status={status} />
         : run && process && run.status === "active" ? <Coach run={run} process={process} />
         : run && process && run.status === "complete" ? <Recap run={run} process={process} />
