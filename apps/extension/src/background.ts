@@ -7,6 +7,7 @@ import { fromCache, hostAllowed, patternFor, PLATFORM, type ContentCache } from 
 import type { Msg, TabView } from "./lib/messages.ts";
 import * as R from "./lib/run.ts";
 import { get, K, set, type Session, type Status } from "./lib/store.ts";
+import { pickTab } from "./lib/tabs.ts";
 import { API_ORIGIN } from "./generated/content.ts";
 
 chrome.runtime.onInstalled.addListener(() => { void chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true }); });
@@ -137,19 +138,41 @@ async function viewOf(run: R.Run | null): Promise<TabView> {
   return process ? R.viewFor(run, process, cache?.theme?.accent) : null;
 }
 
-/** Tabs on the run's approved systems get the view; all others are told to stand down. */
+const onSystem = (url: string | undefined, systems: string[]) => { try { return hostAllowed(new URL(url ?? "").host, systems); } catch { return false; } };
+
+/** Settle which tab is being coached: the one in front, on one of the run's systems. True when that changed. */
+async function follow(run: R.Run | null): Promise<boolean> {
+  if (!run || run.status !== "active") return false;
+  const systems = (await processes()).find((p) => p.id === run.processId)?.systems ?? [];
+  const front = (await chrome.tabs.query({ active: true })).flatMap((t) => (t.id !== undefined && onSystem(t.url, systems) ? [{ id: t.id, windowId: t.windowId }] : []));
+  const used = await chrome.windows.getLastFocused().then((w) => w.id, () => undefined);
+  const id = pickTab(front, run.tabId, used);
+  if (id === run.tabId) return false;
+  if (id === undefined) delete run.tabId; else run.tabId = id;
+  run.targetFound = null; // that was about the other tab
+  return true;
+}
+
+/** The coached tab gets the view; all others are told to stand down. */
 async function broadcast(run: R.Run | null) {
   const view = await viewOf(run);
   for (const tab of await chrome.tabs.query({})) {
     if (tab.id === undefined || !tab.url) continue;
-    let host = "";
-    try { host = new URL(tab.url).host; } catch { continue; }
-    const mine = view && hostAllowed(host, view.systems);
+    const mine = view && tab.id === run?.tabId && onSystem(tab.url, view.systems);
     chrome.tabs.sendMessage(tab.id, { t: "view", view: mine ? view : null }).catch(() => undefined);
   }
 }
 
+/** The learner went to another tab or window: coach that one if it is on the system. */
+async function moved() {
+  const run = await get<R.Run | null>(K.run, null);
+  if (await follow(run)) { await set(K.run, run); await broadcast(run); }
+}
+chrome.tabs.onActivated.addListener(() => void serial(moved));
+chrome.windows?.onFocusChanged.addListener((id) => { if (id !== chrome.windows.WINDOW_ID_NONE) void serial(moved); });
+
 async function save(run: R.Run | null, levels?: Levels) {
+  await follow(run);
   await set(K.run, run);
   if (levels) await set(K.levels, levels);
   await broadcast(run);
@@ -162,10 +185,9 @@ async function handle(msg: Msg, sender: chrome.runtime.MessageSender): Promise<u
   if (msg.t === "hello") {
     const run = await get<R.Run | null>(K.run, null);
     if (!fromPage || !run || !sender.tab?.url) return { view: null };
+    if (await follow(run)) await set(K.run, run);
     const view = await viewOf(run);
-    let host = "";
-    try { host = new URL(sender.tab.url).host; } catch { /* ignore */ }
-    return { view: view && hostAllowed(host, view.systems) ? view : null };
+    return { view: view && sender.tab.id === run.tabId && onSystem(sender.tab.url, view.systems) ? view : null };
   }
 
   if (!fromPage) {
@@ -198,6 +220,9 @@ async function handle(msg: Msg, sender: chrome.runtime.MessageSender): Promise<u
   const process = (await processes()).find((p) => p.id === run.processId);
   if (!process) return;
   const step = R.stepOf(run, process);
+
+  // A page speaks for the run only while it is the tab being coached.
+  if (fromPage && (sender.tab?.id === undefined || sender.tab.id !== run.tabId)) return;
 
   switch (msg.t) {
     // From the page: only for the current step.

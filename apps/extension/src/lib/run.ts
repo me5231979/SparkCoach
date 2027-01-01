@@ -39,6 +39,8 @@ export type Run = {
   less?: boolean;
   /** Times the learner clicked "Try again" on this step. */
   tries?: number;
+  /** The browser tab being coached. Only what that tab reports counts. Kept in the browser, never sent. */
+  tabId?: number;
 };
 
 const now = () => Date.now();
